@@ -26,8 +26,7 @@ var _kept_text: Label
 var _kept := 0            ## the save of yours being asked about
 var _view := "main"
 var _music: AudioStreamPlayer
-var _songs: Array = Sfx.RECORDS.keys()   ## the menu's music: the whole soundtrack in order, round and round
-var _track := -1
+var _songs := Sfx.menu_songs()   ## the menu's music: the whole soundtrack, in a new order each launch
 var _song: SongSign    ## what is playing, shown as each song starts
 var _song_shown := false   ## for the song playing now
 var _edge := Vector2(24, 12)   ## the logo's left and top, art pixels
@@ -220,7 +219,7 @@ func _process(dt: float) -> void:
 		_song_shown = true
 		if is_instance_valid(_song):
 			_song.queue_free()
-		_song = SongSign.new(_songs[_track])
+		_song = SongSign.new(_songs[Sfx.menu_track])
 		_song.margin = _edge
 		_song.visible = _view == "main"
 		_ui.add_child(_song)
@@ -463,11 +462,9 @@ func _unhandled_input(e: InputEvent) -> void:
 			_show("main", "settings")
 
 
-## The next song of the soundtrack, the first again after the last; `_process` hangs its sign.
+## The next song; `_process` hangs its sign.
 func _next_song() -> void:
-	_track = (_track + 1) % _songs.size()
-	_music.stream = load(Sfx.record_path(_songs[_track]))
-	_music.play()
+	Sfx.next_menu_song(_music)
 	_song_shown = false
 
 
@@ -749,6 +746,17 @@ func _run_check() -> void:
 		var want: String = _songs[i % _songs.size()]
 		if not _music.playing or _music.stream.loop or _music.stream.resource_path != Sfx.record_path(want) or not _song_shown or _song.text != want:
 			return _fail("song %d of the menu should be '%s': playing %s, the sign reads '%s'" % [i, want, _music.stream.resource_path, _song.text])
+	for i in 50:   # as many launches: the whole soundtrack each time, opening with another song than the last
+		var before: String = GameState.settings.menu_song
+		Sfx._menu_songs = []
+		var order := Sfx.menu_songs().duplicate()
+		var first: String = order[0]
+		order.sort()
+		var all := Sfx.RECORDS.keys()
+		all.sort()
+		if first == before or order != all:
+			return _fail("launch %d opens the menu with '%s' after '%s', %d songs" % [i, first, before, order.size()])
+	Sfx._menu_songs = _songs
 	if not (_start_btn.visible and _start_btn.text == "New game" and _start_btn.note == "" and not _new_btn.visible):   # --check uses its own scratch save, so there is none
 		return _fail("expected the first word to be New game, with no run beside it, on a fresh save; got '%s'" % _start_btn.text)
 	for b in _menu:

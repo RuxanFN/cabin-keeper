@@ -152,7 +152,7 @@ func _ready() -> void:
 	if get_tree().current_scene and get_tree().current_scene.has_method("give_music"):
 		_song = get_tree().current_scene.give_music()
 		_song.reparent(self)
-		_song.finished.connect(_song.play)
+		_song.finished.connect(Sfx.next_menu_song.bind(_song))
 	await _tween(_fade, "color:a", 1.0, DIP_OUT)
 	if Boot.curtain and await Boot.curtain.raise({"do": "loading", "settings": JSON.from_native(GameState.settings), "in": DIP_IN}):
 		_curtain = Boot.curtain
