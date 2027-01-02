@@ -30,11 +30,12 @@ const DIP := 0.16              ## s into the dark at a cut, as long in it, and a
 ## [m along the way through town, s, the eye's two ends, what it looks at at both, fov]: in the town's space, or, `on` the taxi, in the taxi's, level.
 const SHOTS := [
 	{"s": 9.0, "secs": 3.0, "on": true, "eye": [Vector3(-3.1, 0.75, -3.6), Vector3(-3.4, 1.0, -4.6)], "look": [Vector3(0, 0.7, -0.6), Vector3(0, 0.7, -0.2)], "fov": 46.0},
-	{"s": 72.0, "secs": 3.2, "eye": [Vector3(161, 2, 0), Vector3(161.5, 2.2, 3)], "look": [Vector3(171, 2, 0), Vector3(178, 2.8, 14)], "fov": 50.0},
-	{"s": 101.0, "secs": 3.0, "eye": [Vector3(137, 1.5, 22.6), Vector3(136.5, 1.7, 23)], "look": [Vector3(160, 2.5, 21.5), Vector3(146, 2, 20)], "fov": 42.0},
-	{"s": 170.0, "secs": 3.4, "eye": [Vector3(97, 9, -3), Vector3(92, 8.5, -5)], "look": [Vector3(88, 1, 13), Vector3(76, 0.5, 13)], "fov": 46.0},
-	{"s": 206.0, "secs": 3.6, "eye": [Vector3(83, 16, 23), Vector3(77, 18, 18)], "look": [Vector3(75, 2, -17), Vector3(68, 2, -13)], "fov": 36.0},
-	{"s": 238.0, "secs": 3.4, "eye": [Vector3(60, 2, -12.5), Vector3(59, 2.2, -13)], "look": [Vector3(74, 2.8, -28), Vector3(64, 3.2, -31)], "fov": 48.0},
+	{"s": 75.0, "secs": 3.0, "eye": [Vector3(166.5, 1.3, 24), Vector3(166, 1.5, 25)], "look": [Vector3(172, 2, 4), Vector3(176, 2.5, 12)], "fov": 50.0},   # the cinema
+	{"s": 99.0, "secs": 2.6, "eye": [Vector3(146, 1.6, 15.5), Vector3(145, 1.8, 15.3)], "look": [Vector3(160, 2.2, 24), Vector3(152, 2.4, 26)], "fov": 55.0},   # Burger Moose
+	{"s": 163.0, "secs": 2.8, "eye": [Vector3(82.5, 1.6, 3.8), Vector3(82, 1.7, 3.6)], "look": [Vector3(97, 2.2, 15), Vector3(88, 2.4, 15)], "fov": 52.0},   # the ice cream parlour
+	{"s": 206.0, "secs": 3.4, "eye": [Vector3(83, 16, 23), Vector3(77, 18, 18)], "look": [Vector3(75, 2, -17), Vector3(68, 2, -13)], "fov": 36.0},   # the square from above
+	{"s": 219.0, "secs": 2.8, "eye": [Vector3(73.4, 1.7, -13.2), Vector3(73.4, 1.8, -14.4)], "look": [Vector3(84, 3.2, -9.5), Vector3(84, 3.2, -12.5)], "fov": 60.0},   # the inn
+	{"s": 240.0, "secs": 3.2, "eye": [Vector3(57.5, 1.7, -22.6), Vector3(56.8, 1.9, -22.2)], "look": [Vector3(71, 3.6, -31), Vector3(62, 4, -33)], "fov": 55.0},   # the town hall
 	{"s": 289.0, "secs": 2.8, "eye": [Vector3(36.6, 4.1, -13.5), Vector3(35.4, 3.9, -12.5)], "look": [Vector3(37, 1, -3.5), Vector3(24, 1, -3)], "fov": 42.0},
 	{"s": 306.0, "secs": 3.4, "eye": [Vector3(-8, 1, 1.3), Vector3(-8.6, 1.2, 1.4)], "look": [Vector3(20, 1.5, -1.8), Vector3(6, 1.2, -1.6)], "fov": 38.0},
 ]
@@ -279,6 +280,7 @@ func _exit_tree() -> void:
 
 
 func _hud(away: bool) -> void:
+	Film.sharp = away   # never the blur behind a menu, whatever is open (Christian)
 	for h in get_tree().get_nodes_in_group("hud"):
 		h.drive_fp = away
 
