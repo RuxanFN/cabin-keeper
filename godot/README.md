@@ -950,6 +950,19 @@ Each is its own script, a child of the inn (so 1.0's cabin coordinates apply), a
 - `scripts/scope.gd` (`Scope`): E at the telescope sits you at the eyepiece (`Scope.fov` narrows the camera to 16 degrees, `Scope.sens` slows the
   mouse, `shaders/scope_ring.gdshader` is 1.0's dark ring; E or walking stands you up). Ada's six constellations (`CONSTS`) turn with the sky dome's
   stars (same pole, `-uRot`); swing one close and it shows, hold it in the middle 1.1 s and it is found (`g.consts`, saved). Cloud and daylight hide them.
+- `scripts/hot_tub.gd` (`HotTub`, 2027-01-02): the wood-fired tub behind the cabin, upgrade `hottub`. Three logs in its stove (`n.tubLogs`), then 45 s
+  (`n.tubHeat`) and it is hot for the night. E at the steps gets in: the view eases to the seat, looking over the pond; E or walking gets out. Ten seconds
+  in the water give `n.tubGlow` 90 s: `HotTub.pace()` makes you 1.2 times as fast (`player.gd`), steam rises off your mittens, and it only runs down on
+  your feet. Being in the water is never saved. The water is opaque (`shaders/tub_water.gdshader`), so there is no bench in the model. Check:
+  `--check --only hot_tub`. Pictures of one go: `-- --inn --tub-shots <dir> [--hour 22] [--aurora] [--event fog]`, of two guests in it: `--tub-two 1`.
+- `scripts/tub_guests.gd` (`TubGuests`, 2027-01-02): a fed guest with nothing left to wish for has a soak before bed. `Guest.go_to_sleep()` asks `take()`:
+  the tub is hot, no blizzard, not the loft guest, not one who was in the sauna, a seat free (two), and three in four of them care for it (`tub_want`).
+  The trip is the guest's `loo` with `tub` in it, as the fireworks' is: round the right side of the cabin, a towel off the stool (`clay_tubtowel.glb`,
+  fitted between the shoulders), down on the rim, legs over, 60 to 80 s in the water, and back. Only one is on the move at a time. `wait_needs` stays
+  set, so they fall asleep by themselves once home, also after loading a night saved meanwhile. It sets `g.sauna` (+half a star). With one in the water
+  your own soak gives 120 s.
+- `player.gd` `_hold_view()`: sitting down or standing up between two physics steps showed one picture from the new place before the view eased over.
+
 Check: `scripts/check_outbuildings.gd` (after the upgrades check): a guest takes the clean booth while the first is dirty (door opens and shuts, sign goes
 red, visit counted, back in the seat), another goes for a steam, a scrub, the keeper's sauna and plunge, the hut smokes, the telescope narrows the
 view and finds a constellation, daylight hides them.

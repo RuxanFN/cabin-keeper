@@ -251,7 +251,7 @@ static func _free_roots() -> void:
 
 const SOUP := ["Item_bowl", "Item_spoon"]   ## in clay (blender/build_clay_soup.py)
 ## The inn's props in clay (blender/build_clay_props.py), in place of the 1.0 models of the same names: file clay_<set>.glb -> its props.
-const CLAY := {
+const CLAY := {"tubtowel": ["Prop_tubtowel"], 
 	"plant": ["Item_bigplant"],
 	"logholder": ["Item_logholder"],
 	"cookies": ["Item_cookie_choc", "Item_cookie_choc_b1", "Item_cookie_choc_b2", "Item_cookie_choc_b3", "Item_cookie_choc_b4", "Item_cookie_sugar", "Item_cookie_sugar_b1", "Item_cookie_sugar_b2", "Item_cookie_sugar_b3", "Item_cookie_sugar_b4", "Item_cookie_snick", "Item_cookie_snick_b1", "Item_cookie_snick_b2", "Item_cookie_snick_b3", "Item_cookie_snick_b4", "Item_cookie_ginger", "Item_cookie_ginger_b1", "Item_cookie_ginger_b2", "Item_cookie_ginger_b3", "Item_cookie_ginger_b4", "Item_crumb_choc", "Item_crumb_sugar", "Item_crumb_snick", "Item_crumb_ginger"],

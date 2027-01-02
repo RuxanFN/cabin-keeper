@@ -197,7 +197,7 @@ func run(host: Node, player: Node3D) -> String:
 	for who in speakers:
 		if not TalkType.voice(String(who)).known:
 			return "audio: %s has no voice of their own (tools/pad_sounds/cast.py)" % who
-	for sound in ["loop_bonfire", "loop_soup", "loop_fryer", "loop_grill", "loop_bakery", "loop_heater", "loop_street", "loop_sleet", "loop_lift", "loop_carve", "ski_gate_0"]:
+	for sound in ["loop_bonfire", "loop_soup", "loop_tub", "loop_fryer", "loop_grill", "loop_bakery", "loop_heater", "loop_street", "loop_sleet", "loop_lift", "loop_carve", "ski_gate_0"]:
 		if not ResourceLoader.exists(Sfx.PADS + sound + ".wav"):
 			return "audio: no " + sound
 	for sound in ["knock_shy", "knock_loud", "knock_tune", "crash_hard", "fry_basket", "laugh_f", "laugh_m", "ui_press",

@@ -169,6 +169,9 @@ static func tick_guest(g, dt: float) -> bool:
 	if g.loo != null:
 		if g.loo.has("show"):   # out to see the fireworks
 			Fireworks.inst.walk(g, dt)
+		elif g.loo.has("tub"):   # a soak before bed; till the way is clear they just sit there
+			TubGuests.inst.walk(g, dt)
+			return g.loo == null or g.loo.ph != "wait"
 		else:
 			inst._walk(g, dt)
 		return true
