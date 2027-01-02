@@ -92,7 +92,7 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 			return "the fire circle or the rocker is wrong at rank %d" % r
 	Rank.hold = full
 	Rank.refresh(get_tree())
-	var g := {"guestsServed": 9, "critics": 1, "rank": 1, "coins": 5, "earned": 5}
+	var g := {"guestsServed": 11, "critics": 1, "rank": 1, "coins": 5, "earned": 5}
 	if Rank.settle(g) != [2, 3] or g.coins != 100 or g.rank != 3 or Rank.settle(g) != [] or Rank.of(0) != 0 or Rank.of(999) != 7:
 		return "new names are not paid once each: %s" % g
 	var old := {"guestsServed": 20, "critics": 0}

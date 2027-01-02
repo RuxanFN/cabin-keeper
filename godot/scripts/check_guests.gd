@@ -43,6 +43,28 @@ func _guest(gs: Guests, seat: int, carry) -> Guest:
 	return g
 
 
+## A whole evening (RestPoses.evening) in every seat, and every pose people rest in: no arm sticks out.
+func _rest(gs: Guests) -> String:
+	var looks := RestPoses.looks(gs)
+	var bad := {}
+	for seat in 4:
+		var k: String = ["opal", "santa", "crowd10", "chef"][seat]
+		RestPoses.evening(gs, looks[k], seat, func(g: Guest) -> void:
+			if g.lying or g.state in ["sitting", "fed"] or g.anim == "tobed" and g.climb != null and g.climb.k > 0.48:   # not on their way there
+				var o := RestPoses.out(g)
+				if (o[0] > RestPoses.ELBOW or o[1] > RestPoses.WIDE) and not bad.has(g.state):
+					bad[g.state] = "%s, seat %d, %s %s: elbow %.0f cm out, hand %.0f cm" % [k, seat, g.state, g.anim, o[0] * 100.0, o[1] * 100.0])
+		for pose in RestPoses.ALL:
+			var g := RestPoses.rest(gs, looks[k], pose, 1 if pose.begins_with("bed") else seat, 3.0)
+			var o := RestPoses.out(g)
+			if o[0] > RestPoses.ELBOW or o[1] > RestPoses.WIDE:
+				bad[pose] = "%s, %s: elbow %.0f cm out, hand %.0f cm" % [k, pose, o[0] * 100.0, o[1] * 100.0]
+			g.free_extras()
+			g.free()
+	gs.clear_guests()
+	return "" if bad.is_empty() else "arms stick out: " + "; ".join(bad.values())
+
+
 ## The snowman never takes the cot, even seated on it: he hops out of the front door, shuts it, and sleeps standing in the yard.
 func _snowman(gs: Guests) -> String:
 	gs.clear_guests()
@@ -83,8 +105,8 @@ func _meal(gs: Guests) -> String:
 		g.set_process(false)
 		g.pose_sit_blend(1.0, 0.5)
 		g.dish_key = meal[1]
-		g._bowl_at(0.5)
-		g.eat_total = 18.0
+		g.course = {"k": "meal", "item": meal[1], "total": 18.0}
+		g._bowl_at(0.5, meal[1])
 		var held := g.spoon.transform
 		var why := ""
 		var was := Vector3.INF
@@ -113,6 +135,54 @@ func _meal(gs: Guests) -> String:
 		g.free()
 		if why != "":
 			return "eating (%s): %s" % [key, why]
+	return ""
+
+
+## A mug and a cookie on several builds: both mittens on it, up to the lips for every sip and bite, and nothing snaps.
+func _snack(gs: Guests) -> String:
+	for s in [["chef", "mug", "Item_mug"], ["santa", "mug", "Item_mug"], ["girl", "mug", "coffee"], ["countrygirl", "cookie", "Item_cookie_sugar"], ["santa", "cookie", "Item_cookie_choc"]]:
+		var g := Guest.new()
+		g.data = {"look": {"tripo": s[0]}, "key": "snack", "name": s[0]}
+		gs.add_child(g)
+		g.build()
+		g.set_process(false)
+		g.pose_sit_blend(1.0, 0.5)
+		g.state = "sitting"
+		g._serve({"k": s[1], "item": s[2]})
+		var why := "" if g.eating() else "no model for it"
+		var was := Vector3.INF
+		var near := INF
+		var had := 0
+		var last := -90
+		for i in 60 * 30:
+			if why != "" or not g.eating():
+				break
+			var first := i < 70   # the hands are still on their way to it
+			g._snacking(1.0 / 60.0)
+			if g.snack == null or g.snack.is_queued_for_deletion():
+				break
+			var at := g.snack.global_position
+			if was != Vector3.INF and at.distance_to(was) > 0.04:
+				why = "it jumped %.1f cm in a frame" % (at.distance_to(was) * 100.0)
+			was = at
+			for a in 2:
+				var off: float = (g.elbows[a] as Node3D).to_global(g.hand_offs[a]).distance_to(at)
+				if not first and off > float(g.snack.get_meta("half").x) + float(g.skin.body.hand_r) * 0.5 + 0.03:
+					why = "mitten %d is %.0f cm off it, %.1f s in" % [a, off * 100.0, i / 60.0]
+			near = minf(near, at.distance_to((g.head as Node3D).to_global(g.mouth_off)))
+			if g.eat != null and int(g.eat.bite) > had:
+				had = g.eat.bite
+				if i - last < 90:
+					why = "sip or bite %d came %.1f s after the last" % [had, (i - last) / 60.0]
+				last = i
+				if near > 0.12:
+					why = "sip or bite %d stopped %.0f cm from the lips" % [had, near * 100.0]
+				near = INF
+		if why == "" and (had != (Guest.SIPS if s[1] == "mug" else Guest.BITES) or g.eating() or g.course != null):
+			why = "%d sips or bites, still eating %s" % [had, g.eating()]
+		g.free()
+		if why != "":
+			return "a %s (%s): %s" % [s[1], s[0], why]
 	return ""
 
 
@@ -148,6 +218,15 @@ func _tripo(gs: Guests) -> String:
 			ts._process(0.0)   # the copy itself; at run time it follows Guests by process priority
 			var b0 := sk.get_bone_global_pose(eb).origin
 			var j0 := g.person.to_local(g.elbows[0].global_position)
+			g.mgr = gs   # sat down, before anything else moves the hands: they are on the thighs
+			g.pose_sit(true)
+			var o := RestPoses.out(g)
+			if o[0] > RestPoses.ELBOW or o[1] > RestPoses.WIDE:
+				why = "%s: sat down, elbow %.0f cm out, hand %.0f cm" % [f, o[0] * 100.0, o[1] * 100.0]
+			g.pose_sit(false)
+			ts._process(1.0)
+			j0 = g.person.to_local(g.elbows[0].global_position)
+			b0 = sk.get_bone_global_pose(eb).origin
 			g.arms[0].rotation = Vector3(-1.2, 0, 0)
 			ts._process(1.0)   # a second passes: Guest.smooth_arms caps how fast an arm turns
 			var moved_b := sk.get_bone_global_pose(eb).origin - b0
@@ -261,6 +340,9 @@ func _run(gs: Guests, player: Node3D) -> String:
 	tw = _tripo(gs)
 	if tw != "":
 		return tw
+	for k in Guest.TF.FACES:   # cut anywhere but over the painted smile, half of it stays put and there are two mouths
+		if k != "hockey" and not Guest.TM.TOP.has(k):
+			return "%s: no line for the mouth, run tools/tripo/mouth_lines.py" % k
 	tw = _walks(gs)
 	if tw != "":
 		return tw
@@ -347,6 +429,18 @@ func _run(gs: Guests, player: Node3D) -> String:
 	if not b.receive("stew", {"dish": "stew", "tier": "plain", "ings": ["onion", "turnip"]}) or not b.allergic or b.liked:
 		return "the allergic guest: allergic %s liked %s" % [b.allergic, b.liked]
 	b.receive("cocoa")
+	# what you give them they eat in the order you gave it: the cookie after the cocoa after the soup
+	a.receive("cookie", {"tip": 1, "type": "choc"})
+	if a.course.k != "meal" or a.queue.map(func(c): return c.k) != ["mug", "cookie"]:
+		return "after soup, cocoa and a cookie they eat %s, then %s" % [a.course, a.queue]
+	var kept: Dictionary = NightSave._guest(a, gs.now, 0.0)
+	if kept.queue.map(func(c): return c.k) != ["meal", "mug", "cookie"]:
+		return "a saved night keeps %s of what they still have to eat" % [kept.queue]
+	for k in ["mug", "cookie"]:
+		if not await _until(gs, func(): return a.course != null and a.course.k == k and a.snack != null, 60.0):
+			return "the %s was never had (state %s, now %s)" % [k, a.state, a.course]
+		if a.state != "fed":
+			return "they went to sleep before the %s" % k
 	# they finish, and go to sleep: the first on the cot, the second up the ladder
 	if not await _until(gs, func(): return a.state == "asleep" and a.lying and b.state == "asleep" and b.in_loft, 120.0):
 		return "sleep: a %s lying %s anim '%s', b %s loft %s anim '%s' phase %s" % [a.state, a.lying, a.anim, b.state, b.in_loft, b.anim, b.loft.ph if b.loft else "-"]
@@ -366,6 +460,14 @@ func _run(gs: Guests, player: Node3D) -> String:
 	if a.stars < 3.0 or b.stars >= a.stars or not GameState.g.journal.has(a.data.key):
 		return "ratings: a %.1f (served well), b %.1f (allergic), journal %s" % [a.stars, b.stars, GameState.g.journal.keys()]
 	var meal := _meal(gs)
+	if meal != "":
+		return meal
+	meal = _snack(gs)
+	if meal != "":
+		return meal
+	if Guests.D.NEEDS.has("company"):
+		return "the lonely wish is back"
+	meal = _rest(gs)
 	if meal != "":
 		return meal
 	print("guests check ok: tips %d, stars %.1f and %.1f" % [r.earned, a.stars, b.stars])

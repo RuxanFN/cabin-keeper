@@ -233,6 +233,11 @@ func wants_pick(g: Guest) -> bool:
 	return g.data.key == "fisherman" and PondIce.lent() and PondIce.open()
 
 
+## He stays up, fed or not, until he has lent it and has it back (Christian, 2027-01-01).
+func waits_for_pick(g: Guest) -> bool:
+	return g.data.get("key", "") == "fisherman" and (PondIce.lent() or _g().get("icePick", "") == "" and not PondIce.open())
+
+
 ## What he has to say about the ice, in place of the usual talk. False when there is nothing.
 func halvard(g: Guest) -> bool:
 	if g.data.key != "fisherman":
@@ -449,8 +454,6 @@ func fed(g: Guest) -> bool:
 			if inn and inn.get("dress"):
 				inn.dress.refresh()   # show the traveler’s gift (1.0 applyUpgrades)
 			toast(d.gift.name + ": " + d.gift.effect)
-			if is_instance_valid(g):
-				g.eat_total = 18.0 + randf() * 8.0
 			if d.key == "pip":
 				_g().catName = "Marmalade"
 			GameState.save_game()))
@@ -728,12 +731,6 @@ func _chatter(dt: float) -> void:
 				c.b.arguing = true
 				argue = {"a": c.a, "b": c.b, "until": mgr.now + 25.0}
 				toast("%s and %s are bickering. Talk to one?" % [c.a.data.name, c.b.data.name])
-			else:
-				for g in [c.a, c.b]:
-					if (g as Guest).pending().has("company"):
-						g.comp_t += 6.0
-						if g.comp_t >= 12.0:
-							g.need_done("company")
 			chat = null
 			return
 		var ln: Array = c.lines[c.i]

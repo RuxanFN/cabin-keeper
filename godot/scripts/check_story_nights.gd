@@ -254,11 +254,15 @@ func _baking(gs: Guests, nf: NightFlow) -> String:
 	cc._use_dough()
 	if not await _until(func(): return GameState.n.get("tray") == "counter" and cc._tray != null, 8.0) or not cc.dough_prompt()[0].begins_with("Cut"):
 		return "the tray did not get onto the counter (%s, %s)" % [GameState.n.get("tray"), cc.dough_prompt()]
+	if t.face.mood_of() != "sad" or not await _until(func(): return t.skin._sad > 0.9, 6.0):
+		return "before her cookies Tilly looks %s, her mouth down %.2f" % [t.face.mood_of(), t.skin._sad]
 	GameState.n.cookies = 6
 	if not await _until(func(): return gs.guests.size() == 2, 3.0) or not gs.guests[1].needs.has("sweet"):
 		return "the smell brought nobody in (%d guests)" % gs.guests.size()
 	if not t.receive("cookie", {"tip": 1}) or not await _until(func(): return GameState.has_up("sugarcookie"), 3.0):
 		return "Tilly's cookie did not land"
+	if t.snack == null or not await _until(func(): return t.face.mood_of() in ["happy", "excited"] and t.skin._sad < 0.1, 8.0):
+		return "with her cookie (in hand: %s) Tilly looks %s" % [t.snack != null, t.face.mood_of()]
 	GameState.n.cookies = 0
 	return ""
 
@@ -320,6 +324,7 @@ func _dark(gs: Guests, nf: NightFlow, sn: StoryNights, player: Node3D, inn: Node
 	if NightEvents.power_on() or nf.can_sleep():
 		return "Wren only sat down, and the power is %s, the bed %s" % [NightEvents.power_on(), nf._bed_label()]
 	sn.wren.state = "asleep"
+	o.state = "asleep"   # his own wish seen to
 	if not await _until(func(): return NightEvents.power_on(), 12.0):
 		return "Wren is asleep and the power never came back"
 	if not nf.can_sleep():

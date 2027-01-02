@@ -54,7 +54,8 @@ func _run(gs: Guests) -> String:
 	var g := _resident(gs, "bram")
 	if g == null or not g.data.unique or (g.data.hello as Array).is_empty():
 		return "no unique Bram"
-	await get_tree().process_frame
+	for i in 2:   # the marks are drawn after the first one
+		await get_tree().process_frame
 	if Quests.mark(g) != "!" or gs._marks.get(g) == null or not gs._marks[g].visible:
 		return "no '!' over Bram (mark '%s')" % Quests.mark(g)
 	gs.talk(g)

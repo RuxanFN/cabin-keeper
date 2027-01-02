@@ -462,7 +462,8 @@ func can_sleep() -> bool:
 	return guests != null and not cine and still_to_do() == ""
 
 
-## Why you cannot go to bed yet: a guest not here or not fed, or a job open on Biscuit's list (not the small lessons, nor the notebook's favours). "" when all is done.
+## Why you cannot go to bed yet: a guest not here, not fed or still hoping for something, or a job open on Biscuit's list (not the small lessons, nor the notebook's favours).
+## A wish they gave up on no longer counts, so nobody can keep you up for good. "" when all is done.
 func still_to_do() -> String:
 	var gs: Array = guests.guests if guests else []
 	if gs.any(func(g): return g.state == "none" or g.state == "knocking"):
@@ -471,8 +472,13 @@ func still_to_do() -> String:
 		return "Someone is just coming in"
 	if gs.any(func(g): return g.state != "fed" and g.state != "asleep"):
 		return "A guest is still hungry"
+	for g: Guest in gs:
+		if g.state == "fed" and not g.pending().is_empty():
+			return "%s still has a wish" % TutorialSteps.short(g.data.name)
+		if g.state == "fed" and guests.story.waits_for_pick(g):
+			return "Halvard wants his ice pick" if PondIce.lent() else "Halvard has something for you"
 	var tut := get_tree().get_first_node_in_group("tutorial") as Tutorial
-	return "Biscuit's list isn't finished" if tut != null and tut.guests == guests and tut.main_left else ""
+	return "Biscuit's list isn't finished" if tut != null and tut.guests == guests and tut.open_job() else ""
 
 
 func _bed_label() -> String:

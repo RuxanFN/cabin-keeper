@@ -98,8 +98,8 @@ func _treats(only: PackedStringArray) -> void:
 		g.rotation.y = gs.seat(0).ry
 		g.pose_sit_blend(1.0, gs.seat(0).h)
 		g.dish_key = k
-		g._bowl_at(gs.seat(0).h)
-		g.eat_total = 18.0
+		g.course = {"k": "meal", "item": k, "total": 18.0}
+		g._bowl_at(gs.seat(0).h, k)
 		cam.current = true
 		var at := g.position + g.basis.z * 1.25 + g.basis.x * 0.55
 		cam.look_at_from_position(gs.to_global(at + Vector3(0, 1.45, 0)), gs.to_global(g.position + Vector3(0, 0.9, 0)))
