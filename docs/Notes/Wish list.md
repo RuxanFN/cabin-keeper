@@ -36,6 +36,7 @@ Christian played `play/jan1` (the merged test build). Split over twelve chats in
 - [ ] Anything that can burn: a burning sound and a little smoke, never overwhelming
 
 ### B2 shopping and driving
+- [ ] The taxi cutscene: no fades to black between the views, a sharp cut straight to the next one (Christian, 2027-01-01: the fades give a headache)
 - [ ] The car is sometimes stuck when you get in to go shopping, and only "unstuck" frees it
 - [ ] A route is set on the minimap by itself when you have to go to the grocery, and again for the way home. From now on: any quest that sends you somewhere a route can lead sets it
 - [ ] A new recipe from the upgrades has to be stocked: you go and buy its ingredients
