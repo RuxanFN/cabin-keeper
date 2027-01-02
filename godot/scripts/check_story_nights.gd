@@ -38,6 +38,10 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 		why = await _plain(nf, sn)
 	if why == "":
 		why = await _lost(gs, nf, player, inn)
+	if why == "":
+		why = await _mend(inn)
+	if why == "":
+		why = await _case(gs, nf, player, inn)
 	Engine.time_scale = 1.0
 	sn.queue_free()
 	gs.clear_guests()
@@ -170,6 +174,91 @@ func _phone_run(gs: Guests, nf: NightFlow, player: Node3D, inn: Node3D, sp: Stor
 
 
 ## Nights 5 and 6 have no story: nothing holds the clock, the bed or Biscuit.
+## Night 10: everybody fed, she finds the bookcase, once; before that the book is stuck, and the bed waits for it.
+func _case(gs: Guests, nf: NightFlow, player: Node3D, inn: Node3D) -> String:
+	var lc := LostCat.new(inn)
+	inn.add_child(lc)
+	lc.mgr = gs
+	lc.flow = nf
+	var cell := Cellar.inst
+	GameState.g.erase("wake")
+	GameState.g["cellarFound"] = false
+	GameState.g["caseShown"] = false
+	var why := ""
+	await _open(nf, 9)
+	if LostTrail.case_due() or not LostTrail.case_shut():
+		why = "case: night 9 opens it"
+	await _open(nf, 10)
+	var c := lc.cat()
+	player.global_position = inn.to_global(Vector3(0.6, 0.1, 1.0))
+	await _until(func(): return false, 5.0)
+	if why == "" and lc._away != null:
+		why = "case: the scene begins before anybody has eaten"
+	for g in gs.guests:
+		_seat(g)
+		g.state = "fed"
+		for k in g.needs:
+			g.needs[k].done = true
+	if why == "" and (not LostTrail.case_shut() or nf._bed_label() == "E: sleep"):
+		why = "case: open before she found it, or the bed lets you miss it ('%s')" % nf._bed_label()
+	if why == "" and not await _until(func(): return lc._away is CatCase and lc._away._cam != null, 12.0):
+		why = "case: everybody had eaten and she never went to the bookcase"
+	if why == "" and not await _until(func(): return lc._away == null or cell.hinge.rotation.x > 1.5, 30.0) or why == "" and lc._away == null:
+		why = "case: the floor never opens"
+	if why == "" and not await _until(func(): return lc._away == null, 20.0):
+		why = "case: the scene does not end"
+	if why == "" and (GameState.ui_open or not player.cam.current or not player.body.visible or not c.can_process() or c.has_meta("lost") or cell.hinge.rotation.x != 0.0 or cell.room.visible or LostTrail.case_shut()):
+		why = "case: not all is as it was after the scene (ui %s, cat %s, hatch %.2f, shut %s)" % [GameState.ui_open, c.can_process(), cell.hinge.rotation.x, LostTrail.case_shut()]
+	await _until(func(): return false, 5.0)
+	if why == "" and lc._away != null:
+		why = "case: the scene comes twice"
+	lc.queue_free()
+	return why
+
+
+## The day of night 8: the gap is there, four nails close it, whatever the blows, and it stays closed.
+func _mend(inn: Node3D) -> String:
+	var fence := YardFence.new()
+	inn.add_child(fence)
+	if not await _until(func(): return fence.has_node(^"FenceMend"), 10.0):
+		return "fence: nothing to mend it with"
+	var f: FenceMend = fence.get_node(^"FenceMend")
+	var slip := Slip.new()
+	GameState.g.night = 8
+	GameState.g["fenceMended"] = false
+	GameState.g.learned.erase("how_fence")
+	GameState.n = GameState.fresh_night()
+	fence._process(0.0)
+	var why := ""
+	if fence.stretch != "snap" or f.use.label.call() == "" or f.rows(slip).size() != 1 or f.rows(slip)[0].done.call():
+		why = "fence: no hole to mend the morning after (%s, '%s', %d rows)" % [fence.stretch, f.use.label.call(), f.rows(slip).size()]
+	else:
+		f.begin()
+		var worst := ""
+		var told := false
+		var t := 0.0
+		while f.busy and t < 90.0:
+			t += get_process_delta_time()
+			await get_tree().process_frame
+			if f._cam == null:
+				continue
+			told = told or f._say != null
+			if worst == "":
+				worst = FpArm.wrong(f.arm)
+				if worst != "":
+					worst += " (nail %d, lift %.2f, %.2f s after the last)" % [f.at, f.lift(), f._end]
+			if f._blow.is_empty() and f.lift() > (0.95 if f.at < 2 else 0.2):
+				f.strike()
+		if f.busy or not FenceMend.mended() or GameState.ui_open or fence.stretch != "whole" or not f.rows(slip)[0].done.call() or f.use.label.call() != "":
+			why = "fence: not whole after the last nail (busy %s, mended %s, %s)" % [f.busy, FenceMend.mended(), fence.stretch]
+		elif worst != "":
+			why = "fence: " + worst
+		elif f.log_.perfect < 2 or f.log_.weak < 2 or not told or HowTo.wanted("fence"):
+			why = "fence: the blows are counted wrong, or how to do it was not told (%s, told %s)" % [f.log_, told]
+	fence.queue_free()
+	return why
+
+
 func _plain(nf: NightFlow, sn: StoryNights) -> String:
 	for night in [5, 6]:
 		await _open(nf, night)

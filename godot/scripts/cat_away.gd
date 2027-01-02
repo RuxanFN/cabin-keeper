@@ -53,15 +53,15 @@ func _process(dt: float) -> void:
 		return
 	if _cam == null:
 		_begin()
+	var cuts := _cuts()
 	var shot := 0
-	while shot < CUTS.size() - 2 and s >= CUTS[shot + 1]:
+	while shot < cuts.size() - 2 and s >= cuts[shot + 1]:
 		shot += 1
 	if shot != _shot:
 		_cut(shot)
-	[_by_fire, _to_door, _down_steps, _away][shot].call(s - float(CUTS[shot]), dt)
+	_pictures()[shot].call(s - float(cuts[shot]), dt)
 	_fill.global_position = c.global_position.lerp(_cam.global_position, 0.3) + Vector3(0, 0.9, 0)
-	_fill.light_color = Color("ffc890") if _shot < 2 else Color("b4c8ff")
-	_fill.light_energy = ([0.15, 0.6, 0.35, 1.4][_shot]) * NightSky.I2E
+	_light()
 	if _opening:
 		var was := _door.hinge.rotation.y
 		_door.hinge.rotation.y = move_toward(was, AJAR, dt * 2.5)
@@ -72,13 +72,26 @@ func _process(dt: float) -> void:
 	c.rig.animate(c, dt, c._clock, c.speed > 0.04, -1.0, 0.0, true)
 	c._shadow.visible = true
 	c._shadow.global_position = c.global_position + Vector3(0, 0.012, 0)
-	if s > float(CUTS[-1]) - FADE:
+	if s > float(cuts[-1]) - FADE:
 		lc.flow._fade_to = 1.0
-	if s > float(CUTS[-1]):
+	if s > float(cuts[-1]):
 		set_process(false)
 		_give_back()
 		over.emit()
 		queue_free()
+
+
+func _cuts() -> Array:
+	return CUTS
+
+
+func _pictures() -> Array:
+	return [_by_fire, _to_door, _down_steps, _away]
+
+
+func _light() -> void:
+	_fill.light_color = Color("ffc890") if _shot < 2 else Color("b4c8ff")
+	_fill.light_energy = [0.15, 0.6, 0.35, 1.4][_shot] * NightSky.I2E
 
 
 func _begin() -> void:
@@ -92,6 +105,7 @@ func _begin() -> void:
 	get_tree().call_group("frost", "reset")
 	lc.flow._hands_visible(false)
 	get_tree().call_group("hud", "set_visible", false)
+	lc.mgr.player().body.visible = false   # wherever you stand, you are not in the picture
 	for x in lc.inn.get_children():
 		if x is DoorSwing:
 			_door = x
@@ -111,7 +125,6 @@ func _begin() -> void:
 	c.mood = "calm"
 	c.spot = "rug"
 	c.rig.root.scale = Vector3.ONE
-	_steps = lc.steps()
 	lc.flow._fade_to = 0.0
 
 
@@ -134,6 +147,7 @@ func _give_back() -> void:
 		var p := get_tree().get_first_node_in_group("player")
 		if p:
 			p.cam.make_current()
+			p.body.visible = true
 
 
 func _cut(k: int) -> void:
@@ -146,7 +160,9 @@ func _cut(k: int) -> void:
 			c.rig.p = CatRig.POSES.sleep.duplicate()
 			_place(c.spots().rug.p, -0.45)
 		1: _way = _curve(TO_DOOR)
-		2: _way = _curve([OUT[-2], OUT[-1]] + LostCat.TRAIL.slice(0, 5))
+		2:
+			_steps = lc.steps()
+			_way = _curve([OUT[-2], OUT[-1]] + LostCat.TRAIL.slice(0, 5))
 		3:
 			_way = _curve(LostCat.TRAIL.slice(5))
 			c.act = ""

@@ -1,7 +1,7 @@
 extends "res://tools/wake_shots.gd"
 ## Dev helper: the keeper's own body and hands, filmed: `godot --path godot --fixed-fps 60 --audio-driver Dummy -- --inn --keeper-film-shots <existing dir>
 ## [--of walk,hair,pat,log,match,broom,money,unpack,sweep,door,map,snow,clear,bag,lost,tuck,
-## bed,car,toss,bench,about,patwalk,morning] [--grandson]`. Every picture is <film>NNN.jpg, thirty a second (walk: twenty).
+## bed,car,toss,bench,about,patwalk,morning,away,both,cat,fence,case] [--grandson]`. Every picture is <film>NNN.jpg, thirty a second (walk: twenty).
 ## `bag` and `map` load the town. The first night's jobs before each film are done for you.
 
 
@@ -1192,3 +1192,52 @@ func _cat_film() -> void:
 	_rec = "cdown"
 	c.put_down()
 	await wait(2.0)
+
+
+## The morning after night 7: the back fence mended, four nails: `fence`.
+func _fence_film() -> void:
+	await _night(8)
+	GameState.n.open = false
+	GameState.n.day = 13.0
+	GameState.g["fenceMended"] = false
+	var f := FenceMend.inst
+	await stand(Vector3(4.0, StoryNights.inst._ground(Vector3(4.0, 0, -11.2)) + 0.05, -11.2), f.use.position, 1.5)
+	print("FENCE prompt '%s', list %s" % [f.use.label.call(), (get_tree().get_first_node_in_group("tutorial").list as Array).map(func(r): return r.key)])
+	_every = 0.033
+	_rec = "fence"
+	await wait(0.6)
+	f.begin()
+	var n := 0
+	while f.busy:
+		await get_tree().process_frame
+		if f._cam and f._blow.is_empty() and f.lift() > (0.97 if n % 5 != 3 else 0.7):
+			f.strike()
+			if not f._blow.is_empty():
+				n += 1
+	await wait(1.5)
+	print("FENCE %s in %d blows, %s" % [f.log_, n, LostTrail.fence()])
+
+
+## Night 10: Biscuit finds the bookcase: `case`.
+func _case_film() -> void:
+	var gs: Guests = (await _night(10))[1]
+	for g in gs.guests:
+		g.state = "knocking"
+		g.arrive_knocking(0)
+		g.visible = true
+		await _sit(g)
+		g.state = "fed"
+		for k in g.needs:
+			g.needs[k].done = true
+	await stand(Vector3(-0.5, 0.05, 1.7), Vector3(-0.6, 1.4, 2.6), 0.5)
+	var lc := LostCat.inst
+	print("CASE before '%s'" % Cellar.inst._book_label())
+	lc._wait = 3.0
+	_every = 0.1
+	while not is_instance_valid(lc._away):
+		await get_tree().process_frame
+	_rec = "case"
+	while is_instance_valid(lc._away):
+		await get_tree().process_frame
+	await wait(2.5)
+	print("CASE after '%s', cat %s at %s" % [Cellar.inst._book_label(), lc.cat().can_process(), lc.cat().position])

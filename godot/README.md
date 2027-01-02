@@ -784,6 +784,11 @@ no arm is ever too long. Setting down is the same backwards, and it turns as it 
 What she carries in her mouth (`CatGift`, the little bell) falls as you pick her up.
 **Pictures:** `-- --inn --keeper-film-shots <dir> --of away,both,cat`.
 
+## The fence, the morning after night 7 (Christian, 2027-01-01)
+`scripts/fence_mend.gd` (`FenceMend`, a child of `YardFence`): on the day of night 8 the stretch Biscuit went through is still broken, and E there nails two new rails up: four nails, one close look each, Ada's hammer in your fist.
+The hammer swings by itself and its head shines at the top (`shaders/hammer_shine.gdshader`); strike then. `DRIVE` is how far a blow sends the nail: a weak one drives it too, so it is always finished. `HowTo` key `fence`; `perfect_hit`, and `perfect_run` every third in a row.
+`g.fenceMended`; `LostTrail.fence()` has the stretch "snap" until then, and whole from night 9 on whatever you did. The day's list is `FenceMend.rows`, and it stops nobody from opening. Models: `blender/build_clay_mend.py`. **Check:** `--check --only story_nights`. **Film:** `--of fence`.
+
 ## Harsh blizzards (Kevin, 2026-12-29)
 A blizzard (`n.event == "blizzard"`) is meant to be dangerous: the one weather that breaks the "fog is subtle, clear near you" rule. It can slow and cost you, but never make you pass out, and the wind does not shove you on foot (Kevin's choices; why is in `docs/Notes/Harsh blizzards.md`).
 - **Squalls:** `Snowfall._squall_step` sets `SkyLook.squall` (0 to 1): 24 to 42 s apart, 4 to 6 s long. Everything else reads it: gusts, the whiteout, sound, the car, the door. `SkyLook.sheltered` is true in the car or under a roof.
@@ -1615,6 +1620,7 @@ Models: `clay_ski.glb` (lift), `clay_ski_lodge.glb`, `clay_ski_yard.glb`, `clay_
 - **The way down and up** is a move through the keeper's own eyes on one clock (`pose(t)`, `Keyed`, as `car_climb.gd`). `down` is true in the cellar; its room is only drawn then.
 - **Cider:** `g.cellar`, three casks, each null or `[night filled, mugs left]`; `quality(nights)`. It is a `Treats` kind, left out of the guests' favourites. `g.cellarFound`, `g.cellarTin`.
 - **Models:** `blender/build_clay_cellar.py -- bookcase,cellar,cider`. **Sounds:** `CELLAR` in `tools/pad_sounds/sounds.py`.
+- **Shut until night 10 (Christian, 2027-01-01):** `LostTrail.case_shut()`. That evening, once everybody has eaten (`LostCat._settled`, the same rule as night 7's scene), `CatCase` (`cat_case.gd`, 16 s, three pictures, built on `CatAway`) shows Biscuit meowing at the case, a book tipping out and the floor opening; `g.caseShown`. The bed waits for it. A night on which somebody went hungry has it the next. Whoever came into the cellar by the tunnel first (`cellarFound`) gets no scene, and the book works from night 10. **Film:** `--keeper-film-shots <dir> --of case`.
 - **Check:** `-- --check --only cellar`. **Pictures:** `-- --inn --cellar-shots <dir>` (`QA_CELLAR=down@4.6,room`).
 
 ### The cellar's tunnel and the pump cart (Kevin, 2026-12-31)

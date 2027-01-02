@@ -6,6 +6,7 @@ extends Node3D
 enum Lost { NO, OUT, HOME, DONE }
 
 const NIGHT := 7
+const CASE_NIGHT := 10   ## the secret bookcase stays shut till then (cellar.gd), and Biscuit finds it that evening (CatCase)
 const SHED := Vector3(2.7, 0.57, -24.0)     ## on the flat behind the pond: the snow there lies at .43 to .63 (StoryNights._ground), the floor just over it
 const FENCE_GAP := Vector2(4.1, -13.0)      ## the stretch of the back fence they go through: fence()
 const TRAIL := [Vector3(2.1, 0, 5.9), Vector3(4.6, 0, 6.1), Vector3(5.5, 0, 3.0), Vector3(5.2, 0, -1.5), Vector3(4.5, 0, -4.4), Vector3(4.7, 0, -8.0), Vector3(4.9, 0, -10.6),
@@ -29,12 +30,22 @@ static func is_lost_night() -> bool:
 	return int(GameState.g.get("night", 1)) == NIGHT and (stage() == Lost.DONE or not GameState.g.learned.get("kitten", false)) and GameState.n.get("event", "") != "outage"
 
 
-## How that stretch stands now (yard_fence.gd): whole, "snap" on night 7 (it broke that evening; mended the next day), or "down", its rails let
+## She has not shown you the bookcase yet. Whoever found the cellar some other way has no need of it.
+static func case_due() -> bool:
+	return int(GameState.g.get("night", 1)) >= CASE_NIGHT and not GameState.g.get("caseShown", false) and not GameState.g.get("cellarFound", false)
+
+
+static func case_shut() -> bool:
+	return int(GameState.g.get("night", 1)) < CASE_NIGHT or case_due()
+
+
+## How that stretch stands now (yard_fence.gd): whole, "snap" on night 7 (it broke that evening) and until you mend it the next day (FenceMend), or "down", its rails let
 ## down while you look for a traveler lost behind the cabin (StormLost), for they walk home that way.
 static func fence() -> String:
 	if GameState.n.get("stormBack", false) and int(GameState.n.get("stormLost", 0)) in [2, 3]:   # StormLost.Lost.OUT, HOME
 		return "down"
-	return "snap" if int(GameState.g.get("night", 1)) == NIGHT else "whole"
+	var night := int(GameState.g.get("night", 1))
+	return "snap" if night == NIGHT or night == NIGHT + 1 and not GameState.g.get("fenceMended", false) and not (FenceMend.inst and FenceMend.inst.rails) else "whole"   # you mend it the morning after
 
 
 ## Nothing grows on the way there, nor round the shed (forest.gd).

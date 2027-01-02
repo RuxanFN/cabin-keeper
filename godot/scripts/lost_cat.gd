@@ -166,7 +166,11 @@ func _process(dt: float) -> void:
 		_new_night()
 	if is_instance_valid(_away):
 		return
-	if not is_lost_night() or GameState.n.get("over", false):
+	if GameState.n.get("over", false):
+		return
+	if LostTrail.case_due() and GameState.n.get("open", false) and not out():
+		_show_case(dt)
+	if not is_lost_night():
 		return
 	match stage():
 		Lost.NO: _before(dt)
@@ -211,18 +215,38 @@ func _new_night() -> void:
 
 ## She is at home until everybody has eaten.
 func _before(dt: float) -> void:
-	var c := cat()
-	var fed: bool = not mgr.guests.is_empty() and mgr.guests.all(func(g): return g.state in ["fed", "asleep"] and not g.pending().has("cat"))   # nor while somebody still waits to hold her
-	if CarCat.riding() or not fed or c.carried or c.aloft or c.spot == "lap" or GameState.ui_open or mgr.convo.on or not mgr.player_inside() or HandMove.running > 0 \
-			or mgr.player().seated or not flow.cine.is_empty():
-		return
-	_wait += dt
-	if _wait < 3.0:
+	if not _settled(dt):
 		return
 	GameState.n["lost"] = Lost.OUT
 	GameState.n["clockHeld"] = true
 	_away = CatAway.new(self)
 	_away.over.connect(_gone)
+	add_child(_away)
+
+
+## Everybody has eaten, you are in the room with nothing in hand to do, and that for 3 s: time for a scene with her.
+func _settled(dt: float) -> bool:
+	var c := cat()
+	var fed: bool = not mgr.guests.is_empty() and mgr.guests.all(func(g): return g.state in ["fed", "asleep"] and not g.pending().has("cat"))   # nor while somebody still waits to hold her
+	if CarCat.riding() or not fed or c.carried or c.aloft or c.spot == "lap" or GameState.ui_open or mgr.convo.on or not mgr.player_inside() or HandMove.running > 0 \
+			or mgr.player().seated or not flow.cine.is_empty():
+		return false
+	_wait += dt
+	return _wait >= 3.0
+
+
+## Night 10: she finds the bookcase (CatCase). A night on which not everybody ate has it the next.
+func _show_case(dt: float) -> void:
+	if not _settled(dt):
+		return
+	_away = CatCase.new(self)
+	_away.over.connect(func():
+		_away = null
+		GameState.g["caseShown"] = true
+		_give_back()
+		cat().reset_physics_interpolation()
+		GameState.save_game()
+		mgr.toast("%s found something. One of the books in the case is loose." % cat().cat_name()))
 	add_child(_away)
 
 
