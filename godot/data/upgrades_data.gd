@@ -42,6 +42,7 @@ const UPGRADES := [
 	{"id": "feeder", "cat": "Outdoors", "name": "Bird feeder", "cost": 30, "desc": "Birds come to visit your yard."},
 	{"id": "telescope", "cat": "Outdoors", "name": "Brass telescope", "cost": 75, "desc": "Look at the stars on clear nights."},
 	{"id": "sauna", "cat": "Outdoors", "name": "Log sauna", "cost": 120, "desc": "Guests who use it rate you higher."},
+	{"id": "hottub", "cat": "Outdoors", "name": "Wood-fired hot tub", "cost": 400, "desc": "Soak in it to walk faster for a while."},
 	{"id": "backpack", "cat": "Outdoors", "name": "Ada's old rucksack", "cost": 45, "desc": "Carry 7 things at once, not 5."},
 	{"id": "backpack2", "cat": "Outdoors", "name": "Big trail pack", "cost": 90, "need": "backpack", "desc": "Carry 9 things at once."},
 	{"id": "quilts", "cat": "Rooms", "name": "Extra quilts", "cost": 35, "desc": "Guests mind the cold less."},

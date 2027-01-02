@@ -32,7 +32,7 @@
 - *Reuse the sauna's walk and add a seat in the water:* **recommended.** The walk out and back, and the rule for who goes, exist already (`potties.gd`). New: a place for two, climbing in, and a soaking pose.
 
 ## For the builder
-- Place: about (1.9, 0, -5.3) in the cabin's coordinates, tub about 2 m across. Free on paper: clear of the dock, the fire circle's seats and the night 7 trail. To confirm with pictures first, also for the chimney, the eaves and snow sliding off the roof.
+- Place: (2.0, 0, -5.3) in the cabin's coordinates, tub about 2 m across. Free, seen in pictures: clear of the dock, the fire circle's seats and the night 7 trail..
 - Upgrade `hottub` in `UpgradesData`, model through `InnDress.PLACES`, script `hot_tub.gd` beside `sauna.gd`. State for the night in `n` (logs, heat, buff seconds left).
 - You sitting down: `player.gd` `sit` and `stand`. Buff: one factor in the speed line of `player.gd`.
 - Guests: `Potties` takes one guest per booth today, so the tub gives it two, one per seat, which share the water. The way there goes on from the sauna's.
