@@ -16,6 +16,6 @@ void fragment() {
 	ALBEDO = tint.rgb;
 	ROUGHNESS = 0.05;
 	SPECULAR = 0.9;
-	ALPHA = 0.14 + 0.18 * f;
-	EMISSION = mirror_sky(r) * (0.22 + 0.75 * f) / ALPHA * 0.5;
+	ALPHA = 0.08 + 0.18 * f;
+	EMISSION = mirror_sky(r * vec3(1.0, 2.2, 1.0)) * (0.17 + 0.45 * f) / ALPHA;   // over ALPHA: the glass is thin, its shine is not
 }

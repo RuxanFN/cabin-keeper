@@ -231,6 +231,7 @@ func _feed() -> void:
 	if _pieces.is_empty():
 		for b in _town_in.find_children("*", "StaticBody3D", true, false):   # the ones scripts made in _ready too: joining when the town shows was a 30 ms physics frame
 			b.disable_mode = CollisionObject3D.DISABLE_MODE_KEEP_ACTIVE
+		_town_in.reflect()
 		if not "--no-batch" in OS.get_cmdline_user_args():
 			var b := StaticBatch.new()
 			add_child(b)
@@ -1076,7 +1077,9 @@ func _traffic_wrong() -> String:
 ## The rivers: the water, their snow, and what a boot sounds like by them.
 func _water_wrong() -> String:
 	var why := CheckFalls.town(town)
-	return why if why != "" else await CheckRivers.run(road, town)
+	if why == "":
+		why = await CheckRivers.run(road, town)
+	return why if why != "" else Reflections.wrong([town, road])
 
 
 ## Footsteps in town: the boot on the street sounds like asphalt, on the sidewalk like stone, on the snowy ground like snow.

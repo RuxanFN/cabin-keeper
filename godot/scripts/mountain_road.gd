@@ -715,6 +715,7 @@ func _falls(far: Node3D) -> void:
 				m.render_priority = VISTA_PRIORITY
 				mi.material_override = m
 				if river or n.contains("Pool"):
+					mi.add_to_group(Reflections.WATER)
 					Shallows.add(mi)
 			else:
 				_vista(mi, 0.1 if big else 0.2)
@@ -966,7 +967,7 @@ func _apply_weather() -> void:
 func _reflections() -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-	Reflections.light_water(self)
+	var all := await Reflections.light_water(self, Reflections.lights(self))
 	var spots := []
 	var seen := 0
 	for l: Node3D in find_children("*", "Light3D", true, false):
@@ -983,8 +984,8 @@ func _reflections() -> void:
 			continue
 		seen += 1
 		if seen % 2 == 1:
-			spots.append([best + off.limit_length(1.8), l.global_position])
-	Reflections.wet(self, spots)
+			spots.append([best + off.limit_length(1.8), off.cross(Vector3.UP)])
+	Reflections.wet(self, spots, all)
 
 
 ## Lights and smoke for the props (on the main thread: the smoke's cloud sheet is a texture).

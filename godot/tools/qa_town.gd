@@ -45,6 +45,7 @@ const VIEWS := {   # name -> [eye, look-at], in the town's own space (town_map.p
 	"east_lights_air": [Vector3(138, 20, 8), Vector3(138, 0, -12)],
 	"clothing": [Vector3(125.0, 1.7, -16.0), Vector3(125.4, 2.4, -6)],
 	"clothing_win": [Vector3(127.6, 1.7, -9.0), Vector3(128.0, 1.8, -5.4)],
+	"glass_along": [Vector3(123.0, 1.7, -7.6), Vector3(130.0, 1.8, -5.0)],   # along the shop window: the street and sky in it (shop_glass.gdshader)
 	"clothing_side": [Vector3(133.5, 2.2, -11.5), Vector3(125, 2.0, -3)],
 	"shore_stop": [Vector3(128, 1.7, 21), Vector3(140, 1.6, 18)],
 	"cedar": [Vector3(138, 1.7, 8), Vector3(139, 2.0, 36)],
@@ -500,6 +501,20 @@ func run() -> void:
 			var path := "%s/town_%s_%d.png" % [dir, k, int(h)]
 			get_viewport().get_texture().get_image().save_png(path)
 			print("QA TOWN saved %s, render cpu %.2f gpu %.2f ms" % [path, ms.x, ms.y])
+		if "damp" in OS.get_environment(ONLY_ENV).split(","):   # the damp spots under the lamps (reflections.gd), each from eye level
+			for zone: Node3D in [w.town, w.road]:
+				var spots := zone.find_children("Damp*", "MeshInstance3D", false, false)
+				for i in range(0, spots.size(), 3):
+					var at: Vector3 = spots[i].global_position
+					var lamp: Vector4 = spots[i].material_override.get_shader_parameter("glint_at")[0]
+					var back := ((at - Vector3(lamp.x, at.y, lamp.z)) * Vector3(1, 0, 1)).normalized()
+					if back == Vector3.ZERO:
+						back = Vector3.BACK
+					cam.look_at_from_position(at + back * 5.0 + Vector3.UP * 1.7, at + Vector3.UP * 0.2, Vector3.UP)   # the lamp behind the spot, as it is mirrored
+					for f in 30:
+						await get_tree().process_frame
+					get_viewport().get_texture().get_image().save_png("%s/damp_%s_%d_%d.png" % [dir, zone.name, i, int(h)])
+					print("QA TOWN damp ", zone.name, " ", i, " at ", at)
 		for k in SHOP_VIEWS:
 			if OS.get_environment(ONLY_ENV) != "" and not (k in OS.get_environment(ONLY_ENV).split(",")):
 				continue
