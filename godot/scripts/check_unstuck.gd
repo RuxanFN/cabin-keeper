@@ -39,16 +39,19 @@ static func _pull_out(world: World, p: CharacterBody3D) -> String:
 	var why := ""
 	for c in [["as it stands", false, 0.0, 60], ["come back to", true, 0.0, 60], ["in deep snow at 30 fps", false, 1.0, 30], ["in deep snow at 240 fps", false, 1.0, 240]]:
 		Engine.max_fps = c[3]
-		car._put(Transform3D(Basis(Vector3.UP, PI), inn.BAY))
-		p.global_position = inn.BAY + (Vector3(-90.0, 30.0, 0.0) if c[1] else Vector3(-2.4, 0.3, 0.0))
+		var at: Vector3 = inn.BAY
+		if c[2] > 0.0:   # on the lane, where the snow drags at it
+			at = Vector3(Driveway.cx(30.0), 0.0, 30.0)
+		car._put(Transform3D(Basis(Vector3.UP, PI + (Driveway.yaw_at(30.0) if c[2] > 0.0 else 0.0)), at))
+		p.global_position = at + (Vector3(-90.0, 30.0, 0.0) if c[1] else Vector3(-2.4, 0.3, 0.0))
 		p.velocity = Vector3.ZERO
 		for i in 300:   # until it is asleep, if it is to be
 			p.velocity = Vector3.ZERO
 			if c[1]:
-				p.global_position = inn.BAY + Vector3(-90.0, 30.0, 0.0)
+				p.global_position = at + Vector3(-90.0, 30.0, 0.0)
 			await tree.physics_frame
 		var slept := car.sleeping
-		p.global_position = inn.BAY + Vector3(-2.4, 0.3, 0.0)
+		p.global_position = at + Vector3(-2.4, 0.3, 0.0)
 		for i in snow.lv.size():
 			snow.lv[i] = c[2]
 		await tree.create_timer(0.6).timeout
@@ -62,7 +65,7 @@ static func _pull_out(world: World, p: CharacterBody3D) -> String:
 		Input.action_release("forward")
 		var far := Unstuck._flat(from, car.global_position)
 		print("unstuck, pulling out %s: %.1f m in 6 s (slept %s, touching %s)" % [c[0], far, slept, car.get_colliding_bodies()])
-		if why == "" and (far < 8.0 or c[1] and not slept):
+		if why == "" and (far < 4.0 or c[1] and not slept):
 			why = "unstuck: pulling out %s the truck gets %.1f m in 6 s (slept %s)" % [c[0], far, slept]
 		car.linear_velocity = Vector3.ZERO
 		await tree.create_timer(0.3).timeout

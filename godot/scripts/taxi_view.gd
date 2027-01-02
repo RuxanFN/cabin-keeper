@@ -3,6 +3,7 @@ extends Node3D
 ## The way to the inn as it is seen (taxi.gd; Christian, 2027-01-01): through the keeper's own eyes you take the taxi's back door by its handle, duck in, pull it shut
 ## and are driven off; then a short film of the town as the taxi goes through it (SHOTS: it is put down further on at each cut); then it is the inn's lay-by,
 ## the taxi pulls in, and you climb out through your own eyes: the door by its armrest, out, and shut by its edge. Esc skips to the lay-by. The HUD is away meanwhile.
+## Every view goes straight to the next on one frame: never a fade or a black frame (Christian, 2027-01-01: it gave him a headache).
 ## The climbs are car_climb.gd's the other way round: you stand on the right of the car, so the left hand has the outside handle and the door's edge, and the right one the armrest.
 ## A hand only takes what the arm is long enough for: the eyes lean to it, or the sleeve would end in the picture (FpArm.LONG; Taxi.check_ride looks at every frame).
 
@@ -26,7 +27,6 @@ const OUT_AT := [[0.0, SEATED], [0.45, Vector3(0.4, 1.25, 1.2)], [0.85, Vector3(
 const OUT_LOOK := [[0.0, Vector3(-2, 3, 0)], [0.3, Vector3(-26, -30, 0)], [0.6, Vector3(-38, -52, 0)], [0.95, Vector3(-36, -56, 0)], [1.25, Vector3(-24, -60, 3)], [1.6, Vector3(-24, -26, 0)],
 	[1.95, Vector3(-34, 14, 0)], [2.2, Vector3(-34, 24, 0)], [2.55, Vector3(-30, 40, 0)]]
 const OFF_S := 1.9             ## s of it driving off, from the seat
-const DIP := 0.16              ## s into the dark at a cut, as long in it, and a little longer out
 ## [m along the way through town, s, the eye's two ends, what it looks at at both, fov]: in the town's space, or, `on` the taxi, in the taxi's, level.
 const SHOTS := [
 	{"s": 9.0, "secs": 3.0, "on": true, "eye": [Vector3(-3.1, 0.75, -3.6), Vector3(-3.4, 1.0, -4.6)], "look": [Vector3(0, 0.7, -0.6), Vector3(0, 0.7, -0.2)], "fov": 46.0},
@@ -39,7 +39,6 @@ const SHOTS := [
 	{"s": 294.0, "secs": 2.1, "eye": [Vector3(36.6, 4.1, -13.5), Vector3(35.4, 3.9, -12.5)], "look": [Vector3(37, 1, -3.5), Vector3(24, 1, -3)], "fov": 42.0},
 	{"s": 306.0, "secs": 3.4, "eye": [Vector3(-8, 1, 1.3), Vector3(-8.6, 1.2, 1.4)], "look": [Vector3(20, 1.5, -1.8), Vector3(6, 1.2, -1.6)], "fov": 38.0},
 ]
-const OPEN := 0.5              ## s out of the dark at the inn
 const INN_EYE := Vector3(-7.0, 2.2, 2.6)   ## in the lay-by's space: where it is filmed from, easing on to INN_EYE_TO in EASE s
 const INN_EYE_TO := Vector3(-6.2, 1.8, 2.0)
 const FILL := 1.1             ## the film's own light, by the camera: a dark street leaves the taxi black
@@ -47,12 +46,10 @@ const EASE := 9.0
 
 var taxi: Taxi
 var cam: Camera3D
-var black: ColorRect
 var shown := ""               ## in, off, shot, inn, out
 var shot := 0
 var _t := 0.0
 var _shift := 0.0             ## s the walk up to the door takes more than REACH
-var _blink := 0.0             ## s still to go of the dark you come round the car in
 var _at := []
 var _look := []
 var _arms: Array[Node3D] = []   ## left, right
@@ -85,11 +82,6 @@ func _ready() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 44   # under the driver's words (taxi.gd)
 	add_child(layer)
-	black = ColorRect.new()
-	black.color = Color(0, 0, 0, 0)
-	black.set_anchors_preset(Control.PRESET_FULL_RECT)
-	black.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(black)
 	_skip = PixelUi.label("ESC TO SKIP", "PxSubName")
 	_skip.modulate.a = 0.0
 	_skip.position = Vector2(10, 8) * PixelUi.px()
@@ -99,7 +91,7 @@ func _ready() -> void:
 
 # ---------------------------------------------------------------- getting in
 
-## The arms outside the seat. taxi.gd has them made while the screen is still black: they take a frame of their own.
+## The arms outside the seat. taxi.gd has them made while it waits: they take a frame of their own.
 func make_arms() -> void:
 	if not _arms.is_empty() or taxi.keeper.hands == null:
 		return
@@ -118,9 +110,7 @@ func start() -> void:
 	var n: Node3D = taxi.car.node
 	var eye := own.global_transform
 	var feet := n.to_local(taxi.keeper.global_position)
-	_blink = 0.0
-	if feet.x < 1.1:   # the far side, or before the nose: in the dark you come round
-		_blink = DIP
+	if feet.x < 1.1:   # the far side, or before the nose: a cut, and you have come round
 		eye = n.global_transform * Keyed.pose(STANCE + Vector3(0.15, EYE, 0.15), Vector3(-20, 60, 0))
 	var from := n.global_transform.affine_inverse() * eye.origin
 	_shift = clampf(Vector2(from.x - STANCE.x, from.z - STANCE.z).length() / WALK - REACH, 0.0, 1.0)
@@ -134,7 +124,7 @@ func start() -> void:
 	taxi.keeper.hands.set_shown(false, true)
 	taxi.keeper.body.own_eyes(true)
 	cam.fov = own.fov
-	cam.global_transform = own.global_transform if _blink > 0.0 else eye
+	cam.global_transform = eye
 	_show("in")
 	cam.make_current()
 	set_process(true)
@@ -145,30 +135,21 @@ func start() -> void:
 
 ## How long getting in takes.
 func climb_s() -> float:
-	return _blink + _shift + IN_END
+	return _shift + IN_END
 
 
 ## Whether the taxi's clock `t`, which started with the climb, went past `at` in this step: s from the hand on its way to the handle.
 func passed(at: float, t: float, dt: float) -> bool:
-	var s := t - _blink - _shift
+	var s := t - _shift
 	return s >= at and s - dt < at
 
 
 func _climb() -> void:
 	var out := shown == "out"
-	black.color.a = 0.0
-	if _blink > 0.0:
-		black.color.a = 1.0 - absf(_t - _blink) / _blink if _t < _blink * 2.0 else 0.0
-		if _t < _blink:
-			return
-	if out:   # the film's lens and lamp, until it was dark
-		cam.fov = taxi.keeper.cam.fov
-		_fill.visible = false
-	var t := _t - _blink
-	var s := t - _shift
+	var s := _t - _shift
 	taxi._door.rotation.y = -CarClimb.door_at(s, out)   # with the hands, every frame
 	var xf := _car()
-	cam.global_transform = (xf * Keyed.pose(Keyed.at(_at, t), Keyed.at(_look, t))).orthonormalized()
+	cam.global_transform = (xf * Keyed.pose(Keyed.at(_at, _t), Keyed.at(_look, _t))).orthonormalized()
 	if _arms.size() < 2:
 		return
 	var hinge: Vector3 = taxi._door.position
@@ -215,12 +196,11 @@ func drive_off() -> void:
 func film(i: int) -> void:
 	shot = i
 	_show("shot")
-	black.color.a = 1.0
 	cam.fov = SHOTS[i].fov
 	_aim()
 
 
-## In the dark: the lay-by from now on, dark until open().
+## The lay-by from now on.
 func arrive() -> void:
 	for a in _arms:
 		a.visible = false
@@ -228,26 +208,21 @@ func arrive() -> void:
 	_show("inn")
 	_skip.modulate.a = 0.0
 	cam.fov = 46.0
-	black.color.a = 1.0
 	_aim()
 
 
-func open() -> void:
-	create_tween().tween_property(black, "color:a", 0.0, OPEN)
-
-
-## It stands at the inn: a blink of dark, and you are in the back seat again, and get out.
+## It stands at the inn: you are in the back seat again, and get out.
 func climb_out() -> void:
-	_blink = DIP
 	_shift = 0.0
 	_at = OUT_AT.duplicate()
 	_look = OUT_LOOK.duplicate()
 	_show("out")
-	_fill.visible = true
+	cam.fov = taxi.keeper.cam.fov
+	_aim()
 
 
 func out_s() -> float:
-	return _blink + OUT_END
+	return OUT_END
 
 
 ## The keeper stands beside the car now: the climb ends where their eyes are.
@@ -314,7 +289,6 @@ func _aim() -> void:
 			_climb()
 		"off":
 			cam.global_transform = (_car() * Keyed.pose(SEATED, Vector3(-2, 3.0 + 9.0 * smoothstep(0.0, OFF_S, _t), 0))).orthonormalized()
-			black.color.a = smoothstep(OFF_S - DIP, OFF_S, _t)
 		"shot":
 			var q: Dictionary = SHOTS[shot]
 			var u := clampf(_t / float(q.secs), 0.0, 1.0)
@@ -323,7 +297,6 @@ func _aim() -> void:
 				var n := _car()
 				xf = Transform3D(Basis(Vector3.UP, n.basis.get_euler().y), n.origin)
 			cam.look_at_from_position(xf * (q.eye[0] as Vector3).lerp(q.eye[1], u), xf * (q.look[0] as Vector3).lerp(q.look[1], u))
-			black.color.a = maxf(1.0 - smoothstep(DIP, DIP * 2.5, _t), smoothstep(float(q.secs) - DIP, float(q.secs), _t))
 		"inn":
 			var eye := INN_EYE.lerp(INN_EYE_TO, smoothstep(0.0, EASE, _t))
 			cam.look_at_from_position(taxi.slot_at() * eye, _car() * Vector3(0, 0.8, 0))

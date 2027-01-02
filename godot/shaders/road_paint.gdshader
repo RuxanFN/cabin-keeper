@@ -26,7 +26,7 @@ void fragment() {
 	v_snow = 0.0;
 	if (!town) {
 		vec3 glow;
-		lay_snow(w, d, height, CAMERA_POSITION_WORLD, alb, n, rgh, glow);
+		v_snow = lay_snow(w, d, height, CAMERA_POSITION_WORLD, alb, n, rgh, glow);
 		EMISSION = glow;
 	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);

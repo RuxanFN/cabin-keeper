@@ -111,12 +111,11 @@ float road_snow(vec2 w, float d, float height, out float damp) {
 }
 
 // It is the one snow (snow_core.gdshaderinc), or it stood out white by day and grey by night against the banks beside it (Christian, 2027-01-01).
-// n: the world normal, the road's own slope in it already; glow: for EMISSION.
-void lay_snow(vec3 at_w, float d, float height, vec3 eye, inout vec3 alb, inout vec3 n, inout float rgh, out vec3 glow) {
+// n: the world normal, the road's own slope in it already; glow: for EMISSION. Gives how much is snow, for v_snow.
+float lay_snow(vec3 at_w, float d, float height, vec3 eye, inout vec3 alb, inout vec3 n, inout float rgh, out vec3 glow) {
 	vec2 w = at_w.xz;
 	float damp;
 	float k = road_snow(w, d, height, damp);
-	v_snow = k;
 	glow = vec3(0.0);
 	alb *= 1.0 - 0.28 * damp;
 	rgh = mix(rgh, 0.70, damp * 0.6);
@@ -129,6 +128,7 @@ void lay_snow(vec3 at_w, float d, float height, vec3 eye, inout vec3 alb, inout 
 		rgh = mix(rgh, r, k);
 		glow *= k;
 	}
+	return k;
 }
 
 void light() {

@@ -14,8 +14,7 @@ const LANE_TOP := 5.5         ## m/s up the inn's lane
 const SIDE := 2.4             ## m/s2 sideways round a bend, and SLOW braking for it (town_lanes.py)
 const SLOW := 2.6
 const COMES := 17.0           ## m from the lay-by's end it is when we see it again
-const BLACK_S := 0.6          ## s of black: the hill and the inn come in
-const TRAIL := 15.0           ## m it has driven up by then, its marks in the snow behind it
+const TRAIL := 15.0           ## m it has driven up by then, its marks in the snow behind it: pressed while the film's last shot runs (_tread)
 const TYRES := [Vector3(-0.8, 0, -AXLE), Vector3(0.8, 0, -AXLE), Vector3(-0.8, 0, 1.7), Vector3(0.8, 0, 1.7)]   ## where they touch the ground (npc_taxi.glb's wheels)
 const SPARE := 3.0            ## m each way out carries on past where it starts and ends, so the car has a heading there
 const SLOT := 0               ## the lay-by's nearest the inn
@@ -44,7 +43,7 @@ const BYE := "Here we are, straight up the lane. No charge, not tonight. Go and 
 var world: World
 var keeper: CharacterBody3D
 var car := {}
-var state := "wait"           ## wait, board, off, tour, black, in, drop, back, home
+var state := "wait"           ## wait, board, off, tour, in, drop, back, home
 var use: Usable
 var sub: Subtitle
 var _t := 0.0                 ## s in this state
@@ -55,6 +54,7 @@ var _door: Node3D
 var _snd: AudioStreamPlayer3D   ## the door
 var _cruise := AudioStreamPlayer3D.new()
 var _marks := TyreTracks.new()
+var _trod := -1.0             ## how far along the way in its marks are pressed already
 var view: TaxiView
 var hello := HELLO
 var bye := BYE
@@ -306,20 +306,22 @@ func _go(to: String) -> void:
 		"tour":
 			_sitter.own_eyes(false)
 			_cut(first)
-		"black":
+		"in":
 			_door.rotation.y = 0.0
 			if _sitter == null:
 				_sit()
 			_sitter.own_eyes(false)
 			accel = 1.4
 			_start("in")
-			_come_up(0.0)
+			_tread(1.0)   # what is left of it, if Esc came before the last shot's end
+			car.s = _seen_at()
+			car.v = ways["in"].v[int(car.s / step_m)]
+			_place(car)
+			car.node.reset_physics_interpolation()
 			_yaw = car.node.global_rotation.y
 			_carry()
+			keeper.reset_physics_interpolation()
 			view.arrive()
-		"in":
-			_come_up(1.0)
-			view.open()
 		"drop":
 			_say(bye)
 			view.climb_out()
@@ -336,14 +338,23 @@ func _start(way: String, from := SPARE) -> void:
 	car.merge({"way": way, "lay": ways[way], "s": from, "v": 0.0, "stop": 0, "held": 0.0, "see": 0.0, "wait": 0.0, "tooted": false}, true)
 
 
-## In the dark it comes up the lane, as far as it has got when we see it again at `k` 1.
-func _come_up(k: float) -> void:
-	var to: float = float(ways["in"].stops[-1].s) - NOSE - COMES
-	car.s = lerpf(maxf(SPARE, to - TRAIL), to, k)
-	car.v = ways["in"].v[int(car.s / step_m)]
-	_place(car)
-	car.node.reset_physics_interpolation()
-	_mark()
+## How far along the way in it is when we see it at the inn.
+func _seen_at() -> float:
+	return float(ways["in"].stops[-1].s) - NOSE - COMES
+
+
+## Its marks up the lane to there, all of them at `k` 1, though it is still being filmed in town: all at once at the cut they would be a hitch.
+func _tread(k: float) -> void:
+	var to := _seen_at()
+	var from := maxf(SPARE, to - TRAIL)
+	if _trod < 0.0:
+		_trod = from
+	while SnowTrails.inst and _trod < lerpf(from, to, k):
+		var s := _trod - float(car.rear)   # its rear axle: that is what follows the way in
+		var xf := global_transform * Transform3D(Basis(Vector3.UP, _yaw_at(ways["in"], s)), at(ways["in"], s)).translated_local(Vector3(0, 0, -car.rear))
+		for i in 4:
+			_marks.roll(i, xf * (TYRES[i] as Vector3))
+		_trod += TyreTracks.STEP
 
 
 func _mark() -> void:
@@ -375,7 +386,7 @@ func _cut(i: int) -> void:
 ## Esc: straight to the inn.
 func skip() -> void:
 	if state in ["board", "off", "tour"]:
-		_go("black")
+		_go("in")
 
 
 func step(dt: float) -> void:
@@ -401,16 +412,14 @@ func step(dt: float) -> void:
 				_go("tour")
 		"tour":
 			_drive(car, dt)
+			if view.shot == TaxiView.SHOTS.size() - 1:
+				_tread(_t / float(TaxiView.SHOTS[-1].secs))
 			if _t > TaxiView.SHOTS[view.shot].secs:
 				_t = 0.0
 				if view.shot + 1 < TaxiView.SHOTS.size():
 					_cut(view.shot + 1)
 				else:
-					_go("black")
-		"black":
-			_come_up(minf(1.0, _t / BLACK_S))
-			if _t > BLACK_S:
-				_go("in")
+					_go("in")
 		"in":
 			_drive(car, dt)
 			if _there():
@@ -580,15 +589,15 @@ func check_ride() -> String:
 	var was := Transform3D()
 	var turned := 0.0
 	var jolt := 0.0
-	while state in ["board", "off", "tour", "black", "in"]:
+	while state in ["board", "off", "tour", "in"]:
 		step(1.0 / 60.0)
 		view._process(1.0 / 60.0)
 		secs += 1.0 / 60.0
 		wide = maxf(wide, _door.rotation.y)
-		if state in ["board", "off", "tour", "black", "in"] and (not view.rolling() or not view.cam.current):
+		if state in ["board", "off", "tour", "in"] and (not view.rolling() or not view.cam.current):
 			return "nothing films it %.1f s in, '%s'" % [secs, state]
-		if state == "black" and view.black.color.a < 1.0:
-			return "it is not black while the taxi is put down at the inn"
+		if view.find_children("*", "ColorRect", true, false).any(func(r): return r.is_visible_in_tree() and r.color.a > 0.0):
+			return "something darkens the picture in '%s': the views are cut, never faded" % state
 		for a in view._arms:
 			if FpArm.wrong(a) != "":
 				return "getting in, %.2f s: %s" % [_t, FpArm.wrong(a)]
