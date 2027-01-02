@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
+#include "minimap_land.gdshaderinc"
 // A miniature on the car's 3D minimap (minimap_world.gd, build_minimap.py): one of the tourist map's inks a patch, lit flat by a sun that never
 // moves, its dark side the same ink gone violet, as the map's are painted.
 uniform sampler2D ink : source_color, filter_linear_mipmap_anisotropic;
@@ -17,7 +18,10 @@ uniform float front = 0.0;
 
 void vertex() {
 	own = mat3(MODEL_MATRIX) * NORMAL;
-	POSITION = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	vec3 foot = MODEL_MATRIX[3].xyz;   // it goes down whole with the ground it stands on
+	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	p.y += fold(foot.y, foot.xz) - foot.y;
+	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(p, 1.0);
 	POSITION.z = mix(POSITION.z, POSITION.w, front);
 }
 

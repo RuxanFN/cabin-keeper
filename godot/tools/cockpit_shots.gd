@@ -248,6 +248,10 @@ func _at_inn(car: VehicleBody3D) -> void:
 		get_tree().quit()
 		return
 	if "--map" in OS.get_cmdline_user_args():   # the tourist map up at the wheel (M)
+		if "--mini" in OS.get_cmdline_user_args():
+			await _minis(car)
+			get_tree().quit()
+			return
 		var tm: TouristMap = get_tree().get_first_node_in_group("tourist_map")
 		GameState.g.hasMap = true
 		tm.open_map()
@@ -326,6 +330,48 @@ func _at_inn(car: VehicleBody3D) -> void:
 func _state(car: VehicleBody3D, t: String) -> void:
 	print("%s: v %.2f engine_on %.2f stalled %s drive_k %.2f force %.0f brake %.1f gear %d driving %s blend %s" % [t, car.forward_speed(),
 		car._engine_on, car.trip.stalled, car.drive_k, car.get_node("BL").engine_force, car.get_node("BL").brake, car.gear, car.driving, car._blend.keys()])
+
+
+## `--inn --cockpit-shots <dir> --with-hud --map --mini [--at village,cut]`: only the minimap itself, big, by day and by night, at every kind of
+## place: under the village's cliffs, in the road's rock cuts, up the pass, at the mine, by the viaducts. A minute or two.
+func _minis(car: Node3D) -> void:
+	var only: PackedStringArray = OS.get_cmdline_user_args()[OS.get_cmdline_user_args().find("--at") + 1].split(",") if "--at" in OS.get_cmdline_user_args() else PackedStringArray()
+	var hud: HudMinimap = get_tree().root.find_children("*", "HudMinimap", true, false)[0]
+	while not hud._full or DriveMap.of(get_tree()) == null:
+		await get_tree().create_timer(0.2).timeout
+	var road: Node3D = (get_tree().root.find_child("World", true, false) as World).road
+	var on := func(P, k: float) -> Array: return [P[int(P.size() * k)], P[mini(int(P.size() * k) + 2, P.size() - 1)]]
+	var spots := {"yard": on.call(road.path, 0.02), "cut": on.call(road.path, 0.13), "cut2": on.call(road.path, 0.35), "lookout": on.call(road.path, 0.28), "road": on.call(road.path, 0.55), "farm": on.call(road.path, 0.8),
+			"lane": on.call(road.lane_path, 0.35), "hairpin": on.call(road.lane_path, 0.6), "village": [Vector3(112, 0, 205), Vector3(110, 0, 165)], "villageback": [Vector3(108, 0, 150), Vector3(112, 0, 190)], "pass": on.call(road.pass_path, 0.4),
+			"passtop": on.call(road.pass_path, 0.9), "passdown": [road.pass_path[int(road.pass_path.size() * 0.8)], road.pass_path[int(road.pass_path.size() * 0.75)]], "mine": [Vector3(-165, 0, 505), Vector3(-215, 0, 505)], "ski": [Vector3(-60, 0, 124), Vector3(-120, 0, 146)],
+			"fair": [Vector3(158, 0, 372), Vector3(200, 0, 378)], "rail": [Vector3(205, 0, 372), Vector3(240, 0, 340)], "highway": [Vector3(120, 0, 735), Vector3(120, 0, 780)], "falls": [Vector3(110, 0, 610), Vector3(150, 0, 612)], "station": [Vector3(150, 0, 740), Vector3(170, 0, 742)], "town": [Vector3(100, 0, 560), Vector3(100, 0, 580)]}
+	for k: String in spots:
+		if not only.is_empty() and k not in only:
+			continue
+		var a: Vector3 = road.to_global(spots[k][0])
+		var b: Vector3 = road.to_global(spots[k][1])
+		if k in ["cut2", "road", "hairpin", "passdown"]:
+			DriveMap.head_for(DriveMap.of(get_tree()).named("Diner"))
+		else:
+			GameState.g.route = {}
+		car.freeze = true
+		car.global_transform = Transform3D(Basis.looking_at((b - a) * Vector3(1, 0, 1)), Vector3(a.x, a.y + 0.6, a.z))
+		for h: float in [13.0, 23.0]:
+			NightClock.hold = h
+			hud._turn = INF
+			hud.show_when(true, 0.0)
+			hud.show_when(true, 0.5)
+			for i in 3:
+				await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			hud._vp.get_texture().get_image().save_png(dir.path_join("mini_%s_%d.png" % [k, h]))
+		var rid := hud._vp.get_viewport_rid()
+		RenderingServer.viewport_set_measure_render_time(rid, true)
+		var cost := Vector2.ZERO
+		for i in 20:
+			await get_tree().process_frame
+			cost += Vector2(RenderingServer.viewport_get_measured_render_time_cpu(rid), RenderingServer.viewport_get_measured_render_time_gpu(rid)) / 20.0
+		print("minimap at the %s: %.2f ms cpu, %.2f ms gpu" % [k, cost.x, cost.y])
 
 
 ## `--inn --cockpit-shots <dir> --mitts`: the mittens on the rim up close, from the seat, from beside the wheel and from

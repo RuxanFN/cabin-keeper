@@ -32,6 +32,7 @@ var _full := false                 ## the whole valley is in, every tree too: no
 var _sig := Vector2i.ZERO
 var _wide := NEAR
 var _turn := INF
+var _rise := 0.0                   ## how high the truck stands, smoothed for the camera
 
 
 func _init() -> void:
@@ -142,18 +143,20 @@ func _lay_out() -> void:
 
 func _look(car: Node3D, dt: float) -> void:
 	var at := _back * car.global_position
-	at.y = 0.0
+	at.y = world.high(Vector2(at.x, at.z))
 	var ahead := _back.basis * -car.global_basis.z
 	var yaw := atan2(-ahead.x, -ahead.z)
 	_turn = yaw if _turn == INF else lerp_angle(_turn, yaw, 1.0 - exp(-dt * 6.0))   # a little behind the car, so a wobble of the wheel does not shake it
 	var back := Basis(Vector3.UP, _turn).z
+	_rise = at.y if dt == 0.0 or absf(_rise - at.y) > 8.0 else lerpf(_rise, at.y, 1.0 - exp(-dt * 5.0))
 	world.drive(at, yaw, car.get("lights_on") == true)
 	_cam.environment.background_color = world.shine(NightClock.sky_hour())
 	var v: float = absf(car.forward_speed()) if car.has_method("forward_speed") else 0.0
 	_wide = lerpf(_wide, lerpf(NEAR, FAR, clampf(v / FAST, 0.0, 1.0)), 1.0 - exp(-dt * 1.2))
 	var basis := Basis(Vector3.UP, _turn) * Basis(Vector3.RIGHT, -TILT)
-	var mid := at - back * _wide * AHEAD / sin(TILT)
+	var mid := Vector3(at.x, _rise, at.z) - back * _wide * AHEAD / sin(TILT)
 	_cam.transform = Transform3D(basis, mid + basis.z * _wide / 2.0 / tan(deg_to_rad(FOV) / 2.0))
+	world.lie(Vector2(back.x, back.z), _wide)
 	var near := PackedVector2Array()
 	var run := 0.0
 	for i in way.size():   # only as much of the way as shows
@@ -163,13 +166,13 @@ func _look(car: Node3D, dt: float) -> void:
 		if run > _wide * 3.0:
 			break
 	world.lead(near)
-	world.flag.visible = way.size() > 1
-	if way.size() > 1:
+	world.flag.visible = way.size() > 1 and not GameState.g.route.is_empty()
+	if world.flag.visible:
 		var to := Vector2(GameState.g.route.x, GameState.g.route.z)
 		if to.distance_to(way[-1]) < OFF:
 			to = way[-1]   # at the kerb, not in the shop; but out in the snow it stands where you put it
 		var q := _back * Vector3(to.x, 0, to.y)
-		world.flag.position = q
+		world.flag.position = Vector3(q.x, world.high(Vector2(q.x, q.z)), q.z)
 		world.flag.rotation.y = _turn
 	_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 

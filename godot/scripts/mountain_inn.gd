@@ -492,6 +492,10 @@ func _ready() -> void:
 		var ck: Node = load("res://tools/cockpit_shots.gd").new()
 		ck.dir = args[args.find("--cockpit-shots") + 1]
 		add_child(ck)
+	if "--ground-dump" in args:   # the valley's ground and rock as triangles, for tools/bake_minimap_land.py
+		var gd: Node = load("res://tools/dump_ground.gd").new()
+		gd.dir = args[args.find("--ground-dump") + 1]
+		add_child(gd)
 	if "--qa-trunk" in args:   # the trunk and the snow brush through real keys (tools/qa_trunk.gd)
 		add_child(load("res://tools/qa_trunk.gd").new())
 	if "--car-inspect" in args:   # the car's cabin from every seat and corner, for hunting clipping and odd shapes

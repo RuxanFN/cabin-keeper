@@ -128,6 +128,21 @@ func _trees() -> String:
 	return ""
 
 
+## The minimap's hills are the valley's: every road lies on them at its own height, and the village's cliffs are there.
+func _land(world: MinimapWorld) -> String:
+	var road: Node3D = get_tree().current_scene.get_node("World").road
+	for P in [road.path, road.lane_path, road.pass_path]:
+		for p: Vector3 in P:
+			var off := world.high(Vector2(p.x, p.z)) - p.y
+			if absf(off) > 1.5:
+				return "the minimap's ground is %.1f m off the road at %s: run tools/dump_ground.gd and blender/build_minimap_land.py again" % [off, p]
+	var rock := 0
+	for m: MeshInstance3D in world.find_children("*", "MeshInstance3D", false, false):
+		if m.material_override.shader.resource_path.ends_with("minimap_rock.gdshader"):
+			rock += m.mesh.surface_get_array_index_len(0) / 3
+	return "" if rock > 50000 else "only %d faces of rock on the minimap" % rock
+
+
 ## At the wheel: a click plants the flag and the same click takes it down, and the minimap shows, leads the way and ends the route at the door.
 func _plot(m: TouristMap) -> String:
 	var car := get_tree().get_first_node_in_group("player_car") as Node3D
@@ -170,6 +185,9 @@ func _plot(m: TouristMap) -> String:
 		await get_tree().process_frame
 	if not hud._full:
 		return "the minimap was not ready before the drive"
+	wrong = _land(hud.world)
+	if wrong != "":
+		return wrong
 	var noon := MinimapWorld.light(13.0).get_luminance()
 	if MinimapWorld.light(23.0).get_luminance() > noon * 0.5 or MinimapWorld.dark(13.0) > 0.0 or MinimapWorld.dark(23.0) < 1.0:
 		return "night on the minimap should be dark with its lamps lit, and noon not"
