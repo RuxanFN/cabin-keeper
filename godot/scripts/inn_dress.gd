@@ -9,8 +9,8 @@ extends RefCounted
 ## trimesh colliders from static_collision.gd see them), the rest after.
 ## shortcut: 1.0's reputation pieces (tier1, tier3, cork, herbs) stay closed: the yard is what a new name brings (rank.gd); they show under --all-up.
 
-const LIBS := ["cabin", "shell", "furniture", "decor", "extras", "items", "props", "kitchen", "treats", "snowman", "inside", "beds", "lamps", "cat", "sauna", "porch", "bits", "slope"]
-const CLAY := {"cabin": "clay_furniture.glb", "shell": "clay_cabin.glb", "kitchen": "kitchen.glb", "treats": "treats.glb", "snowman": "clay_snowman.glb", "inside": "clay_inside.glb", "beds": "clay_beds.glb", "lamps": "clay_lamps.glb", "cat": "clay_cat.glb", "sauna": "clay_sauna.glb", "porch": "clay_porch.glb", "bits": "clay_cabinbits.glb", "slope": "clay_ski_slope.glb"}   ## the last two are the room of 2026-12-28 (blender/clay_inside.py); 1.0's furniture and cabin in clay (blender/build_cabin_clay.py), same node and material names
+const LIBS := ["cabin", "shell", "furniture", "decor", "extras", "items", "props", "kitchen", "treats", "snowman", "inside", "beds", "lamps", "cat", "sauna", "hottub", "porch", "bits", "slope"]
+const CLAY := {"cabin": "clay_furniture.glb", "shell": "clay_cabin.glb", "kitchen": "kitchen.glb", "treats": "treats.glb", "snowman": "clay_snowman.glb", "inside": "clay_inside.glb", "beds": "clay_beds.glb", "lamps": "clay_lamps.glb", "cat": "clay_cat.glb", "sauna": "clay_sauna.glb", "hottub": "clay_hottub.glb", "porch": "clay_porch.glb", "bits": "clay_cabinbits.glb", "slope": "clay_ski_slope.glb"}   ## the last two are the room of 2026-12-28 (blender/clay_inside.py); 1.0's furniture and cabin in clay (blender/build_cabin_clay.py), same node and material names
 const FERNS := preload("res://assets/frost_ferns.png")   ## the panes' three frost patterns (tools/frost_ferns.py)
 const PANTRY_AT := Vector3(-2.21, 0, -2.64)   ## the dresser: its back to the back wall, between the counter and the hearth
 const PANTRY_YAW := -PI / 2   ## the model and its goods face +x
@@ -103,6 +103,7 @@ const PLACES := [
 	["extras:Prop_portapotty", Vector3(-5.12, 0, 2.7), -PI / 2, U, "", true],
 	["extras:Prop_portapotty", Vector3(-5.12, 0, 1.72), -PI / 2, U, "potty2", true],
 	["sauna:Prop_barrelsauna", Vector3(-6.5, 0, -6.0), PI / 2, U, "sauna", true],
+	["hottub:Prop_hottub", Vector3(2.0, 0, -5.3), PI / 2, U, "hottub", true],   # its steps towards the fire circle, its stove to the dock: you look over the pond
 	["porch:Decor_woodsled", Vector3(-0.35, 0, 6.55), 0.15, U, "sled", true],   # 2.0: right of the chopping stump (seen from the porch), off the path where 1.0 had it (1.9, 7.0)
 ]
 ## the three windows: [axis, wall coordinate, o = {c, w, y0, y1}] as WIN_FRONT/LEFT/RIGHT; curtain rod position and yaw

@@ -274,6 +274,8 @@
  "salt": -35,
  "sauna_creak": -31,
  "sauna_steam": -26,
+ "tub_ready": -20,
+ "loop_tub": -32,
  "scribble": -36,
  "secret_gears": -25,
  "serve": -29,

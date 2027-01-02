@@ -123,6 +123,15 @@ func blending() -> bool:
 
 func _blend_start() -> void:
 	_blend = {"from": cam.global_transform, "t": 0.0}
+	_hold_view.call_deferred()
+
+
+## The view stays where it was until the first step of the easing: for one picture it stood in the new seat already. Deferred: whoever sat you down
+## sets the pitch you end up with first.
+func _hold_view() -> void:
+	if not _blend.is_empty():
+		_camera(0.0, false)
+		reset_physics_interpolation()
 
 
 func _physics_process(dt: float) -> void:
@@ -155,11 +164,12 @@ func _physics_process(dt: float) -> void:
 	if not is_equal_approx(_shape.shape.height, h):   # resizing the shape every frame makes the physics server rebuild it
 		_shape.shape.height = h
 		_shape.position.y = h * 0.5
+	HotTub.tick(dt)
 	var dir := Vector2.ZERO if GameState.ui_open or still else Input.get_vector("left", "right", "forward", "back")
 	var running := Keys.held(KEY_SHIFT) and crouch < 0.4 and not LostTrail.tucked()
 	if not running or dir == Vector2.ZERO:
 		_run_steps = 0
-	var speed := SPEED * (RUN if running else 1.0) * (1.0 - crouch * 0.5) * _wade() * _deep(dt) * (1.0 - 0.28 * Fire.frozen()) * (0.78 if GameState.n.get("crate", false) == true else 1.0)   # 1.0: deep snow and a crate slow you
+	var speed := SPEED * (RUN if running else 1.0) * (1.0 - crouch * 0.5) * _wade() * _deep(dt) * (1.0 - 0.28 * Fire.frozen()) * HotTub.pace() * (0.78 if GameState.n.get("crate", false) == true else 1.0)   # 1.0: deep snow and a crate slow you
 	rotation.x = 0.0   # the body only ever turns about the vertical: a stray pitch or roll (look_at, a car's tilt) made W walk at an angle
 	rotation.z = 0.0
 	var v := Basis(Vector3.UP, rotation.y) * Vector3(dir.x, 0, dir.y).limit_length(1.0) * speed

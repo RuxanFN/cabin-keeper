@@ -280,6 +280,11 @@ def _():
         for i in range(5): ball('#F4F8FC', (s * (.44 + random.uniform(0, .1)), -.4 + i * .2, .06), (.26, .2, .17))
     box('#A98F72', (0, 0, -.02), (.6, 1, .05), soft=.01); fit('clay_held', 'Item_shovel', 1.05, at=(.34, .12, .1), rot=(0, 14, 0), stretch=(1.4, 1.4, 1))
 one('up_potty2', 'clay_potty', 'Prop_portapotty', up=.5); one('up_quilts', 'clay_room', 'Up_quiltstack'); one('up_sauna', 'clay_sauna', 'Prop_barrelsauna', up=.5); one('up_sled', 'clay_porch', 'Decor_woodsled')
+@icon('up_hottub', up=.62, side=-.1)
+def _():   # full, with steam in three curls over it
+    add('clay_hottub', 'Prop_hottub', skip=('TubThings', 'TubStoveBody', 'TubFire', 'TubSteps')); tube('#6CC7D2', (0, 0, .86), .93, .06); ring('#BFF0F2', (0, 0, .89), .5, .05)
+    for x, h in ((-.5, .55), (0, .8), (.5, .55)):
+        for i in range(12): t = i / 11; ball('#F4F8FC', (x + .13 * math.sin(t * 6.3), 0, 1.25 + t * h), .10 - .03 * t)
 @icon('up_stove', up=.45)
 def _():
     fit('cabin', 'Item_stove', 2.6)

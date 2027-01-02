@@ -1,11 +1,11 @@
 """
 The yard round the mountain inn in clay (Christian's wish list, "Remodel in clay", the Yard row): fence and gate, porch rocker, boot mat, wind chimes,
-doghouse, signpost, path stones, boulders, shrubs, fallen branches, barrel sauna, fire pit, wood sled. Each stands in for the 1.0 model of the same name:
+doghouse, signpost, path stones, boulders, shrubs, fallen branches, barrel sauna, hot tub, fire pit, wood sled. Each stands in for the 1.0 model of the same name:
 same origin, same size, the same names on the parts the game moves or looks for.
 
   blender.exe -b --factory-startup --python blender/build_clay_outside.py -- <set>[,<set>] [--out <dir>] [--only Prop_rocker] [--preview <png>]
 
-Sets: fence, snap, rowan, porch, garden, nook, shore, stones, sauna. One glb and one map each, godot/assets/models/clay_<set>.glb; the build itself is build_clay_props.py's.
+Sets: fence, snap, rowan, porch, garden, nook, shore, stones, sauna, hottub. One glb and one map each, godot/assets/models/clay_<set>.glb; the build itself is build_clay_props.py's.
 The snow on the fence is a mesh of its own (material FenceSnow): winter.gd heaps it up as the night goes on.
 """
 import os, sys
@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_clay_props import *
 from clay_rock import boulders
 from clay_front import soft, hash2, pick, snowcap, slope, mixhex
-RES.update(fence=2048, snap=512, rowan=1024, porch=2048, garden=2048, nook=2048, shore=2048, stones=2048, sauna=2048)
+RES.update(fence=2048, snap=512, rowan=1024, porch=2048, garden=2048, nook=2048, shore=2048, stones=2048, sauna=2048, hottub=2048)
 FW, FWD, FEND = 0x8C6343, 0x5C3E2A, 0xC79566          # the fence's honey-brown pine
 CED, CED2, CEDE = 0xC08A55, 0xA87040, 0xD7A873        # the sauna's cedar
 OAKY, OAKY_D, LITE, LITE_D = 0x83512F, 0x54321D, 0xAE7D4C, 0x7B5230
@@ -606,6 +606,66 @@ def barrelsauna(p):
     o.P(lambda x, y, z: smax(np.abs(z - .515) - .026 - .010 * noise(x, y, z * 0, 9), np.maximum(np.abs(x - LX) - .17, np.abs(y - YF - .775) - .34), .03), snow(), (LX - .19, LX + .19, YF + .41, YF + 1.14, .46, .56), .02)
     for x, y, r, a, b in ((-.6, YB + .15, .30, 1.7, 1.0), (.4, YB + .15, .33, 1.7, 1.0), (-BR - .02, .72, .28, 1.0, 1.4), (BR - .05, YB - .15, .28, 1.0, 1.4), (BX, -.2, .24, .9, 2.2), (-.72, YH - .02, .24, 1.2, .9), (.76, YH, .22, 1.2, .9)): drift(o, x, y, r, a, b, .46)
     p.node('SaunaLamp', (-.62, YF - .16, 1.78)); p.node('SaunaSmoke', (PX, PY, 3.638)); p.node('SaunaSteam', (0, YF - .15, 2.30))
+
+
+# ================================================================ the hot tub (2.0, docs/superpowers/specs/2027-01-02-hot-tub-design.md): cedar staves, its steps to -Y, its stove
+# behind it to +Y. You sit at -X and look over to +X. Nothing under the water is modelled: the water is milky (tub_water.gdshader).
+TR, TH, TW = 1.0, .95, .80   # radius, the rim's height, the water's
+@prop('hottub', 'Prop_hottub', .0072)
+def hottub(p):
+    NS = 36; iro = lumpy(0x35302D, 0x1E1B19, .5, 30); cop = lumpy(0xB4683C, 0x7A4024, .5, 30); rad = lambda x, y: np.hypot(x, y); ang = lambda x, y: np.arctan2(y, x) / tau * NS
+    s = p.part('TubShell', 7200)
+    def staves(x, y, z): a = ang(x, y); j = (.5 - np.abs(a % 1 - .5)) * tau * TR / NS; h = hash2(np.floor(a) % NS, 4.0); return smax(np.abs(rad(x, y) - TR + .03 - .008 * (h - .5)) - .034 + .015 * (1 - ss(j, 0, .013)), np.abs(z - .43) - .48, .010)
+    def sc(x, y, z):
+        a = np.floor(ang(x, y)) % NS; q = woody(pick((CED, CED2, 0xB57E4B, 0xC9955F), hash2(a, 2.0)), z, rad(x, y) + a * .37, a * .21, .6)
+        wet = np.where(rad(x, y) < TR - .03, 1 - ss(z, TW + .03, TW + .10), .55 * (1 - ss(z, .02, .30))); return mix(q, 0x4A2C18, .6 * wet)   # dark where the water laps inside, and by the snow
+    s.P(staves, sc, (-TR - .05, TR + .05, -TR - .05, TR + .05, -.06, TH), .002)
+    for z in (.16, .48, .78): s.P(lambda x, y, Z, z=z: soft([np.abs(rad(x, y) - TR - .016) - .007, np.abs(Z - z) - .022], .005), iro, (-TR - .04, TR + .04, -TR - .04, TR + .04, z - .035, z + .035), .002)
+    for z in (.16, .48, .78): s.box((.70, -.735, z - .03), (.07, .05, .06), iro, .010)   # where each hoop is bolted
+    r = p.part('TubRim', 3600, vox=.0062); NR = 14; ar = lambda x, y: np.arctan2(y, x) / tau * NR
+    def rim(x, y, z): a = ar(x, y); j = (.5 - np.abs(a % 1 - .5)) * tau * TR / NR; return soft([np.abs(rad(x, y) - TR + .005) - .088, np.abs(z - TH - .012) - .016], .014) + .016 * (1 - ss(j, 0, .010))
+    def rc(x, y, z): a = np.floor(ar(x, y)) % NR; return woody(pick((CEDE, 0xCB9A62, 0xDEB280), hash2(a, 7.0)), np.arctan2(y, x) * TR, rad(x, y), a * .3, .6)
+    r.P(rim, rc, (-TR - .10, TR + .10, -TR - .10, TR + .10, TH - .03, TH + .06), .002)
+    for a0, w, h in ((20, .34, .055), (62, .20, .04), (-38, .26, .05), (150, .16, .035)):   # snow left on the rim, away from the stove and the steps
+        a = math.radians(a0); pat(r, (math.cos(a) * (TR + .01), math.sin(a) * (TR + .01), TH + .034), (.075 if abs(math.cos(a)) > .7 else w * .7, w * .7 if abs(math.cos(a)) > .7 else .075, h))
+    e = p.part('TubSteps', 3800, vox=.006)
+    for i, (z, y) in enumerate(((.30, -1.50), (.60, -1.22))):
+        for k in (0, 1): e.box((0, y - .068 + k * .136, z - .045), (.92, .128, .045), cedar(0, CED if (i + k) % 2 else CEDE), .012)
+        for g in (-1, 1): e.box((g * .40, y, 0), (.065, .24, z - .045), cedar(2, CED2), .012)
+    e.box((0, -1.135, .30), (.80, .030, .25), cedar(0, CED2), .008); e.box((0, -1.415, .02), (.80, .030, .23), cedar(0, CED2), .008)
+    for q, z in ((-1.56, 1.02), (-1.08, 1.50)): e.box((-.47, q, -.04), (.065, .065, z + .04), cedar(2), .016)
+    e.line([(-.47, -1.72, .98), (-.47, -1.56, 1.06), (-.47, -1.08, 1.54), (-.47, -.94, 1.60)], .034, cedar(1, CEDE))
+    pat(e, (.28, -1.53, .306), (.13, .07, .028)); pat(e, (-.20, -1.18, .604), (.11, .055, .022))
+    v = p.part('TubStoveBody', 4200, vox=.0055); SX, SY = 0, 1.44
+    v.lathe(turned([(0, .14), (.24, .14), (.275, .20), (.285, .50), (.270, .80), (.20, .88), (0, .90)]), iro, (SX, SY, 0), .008)
+    for z in (.24, .76): v.torus((SX, SY, z), .284, .014, iro)
+    for a in (45, 135, 225, 315): c_, s_ = math.cos(math.radians(a)), math.sin(math.radians(a)); v.line([(SX + .19 * c_, SY + .19 * s_, .18), (SX + .25 * c_, SY + .25 * s_, .09), (SX + .27 * c_, SY + .27 * s_, -.03)], .026, iro)
+    def mouth(x, y, z): u, w = np.abs(x - SX), np.abs(z - .47); return soft([np.maximum(np.maximum(u - .155, w - .175), .125 - np.maximum(u, w - .020)), np.abs(y - SY - .290) - .055], .008)   # the door's frame, open in the middle
+    v.P(mouth, iro, (SX - .17, SX + .17, SY + .22, SY + .36, .28, .66), .004)
+    v.cyl((SX, SY, .86), .072, 1.66, iro, .004)
+    for z in (1.30, 1.92): v.torus((SX, SY, z), .074, .010, iro)
+    v.lathe([(0, 2.60), (.140, 2.60), (.062, 2.68), (0, 2.69)], iro, (SX, SY, 0), .008)
+    for a in (0, 120, 240): c_, s_ = math.cos(math.radians(a)), math.sin(math.radians(a)); v.rod((SX + .060 * c_, SY + .060 * s_, 2.49), (SX + .085 * c_, SY + .085 * s_, 2.61), .009, iro)
+    for x, z in ((-.13, .30), (.13, .66)): v.rod((x, TR - .03, z), (x, SY - .20, z), .034, cop); v.torus((x, TR + .035, z), .040, .013, cop, axis=1)   # cold water out below, hot water in above
+    f = p.part('TubFire', 120, vox=.004, mat='TubFire'); f.box((SX, SY + .290, .33), (.25, .014, .28), lambda x, y, z: mix(paint(len(x), 0xFFC878), 0xE8763E, .7 * ss(noise(x, y, z, 24), 0, 1)), .003)
+    hinge = ('TubDoor', (SX - .150, SY + .355, .47)); g = p.part('TubDoorLeaf', 900, vox=.004, pivot=hinge)   # the game swings it open for a log
+    g.P(lambda x, y, z: soft([np.abs(x - SX) - .140, np.abs(z - .47) - .160, np.abs(y - SY - .366) - .010, -np.minimum.reduce([np.maximum(np.abs(x - SX + .075 - k * .050) - .014, np.abs(z - .47) - .090) for k in range(4)])], .003), iro, (SX - .145, SX + .145, SY + .35, SY + .38, .305, .635), .002)
+    for z in (.36, .58): g.rod((SX - .152, SY + .366, z - .028), (SX - .152, SY + .366, z + .028), .014, iro)
+    g.line([(SX + .115, SY + .375, .42), (SX + .115, SY + .415, .43), (SX + .115, SY + .415, .51), (SX + .115, SY + .375, .52)], .010, cop)
+    o = p.part('TubThings', 4600, vox=.0048); PX, PY = .74, -1.22
+    o.box((PX, PY, -.05), (.085, .085, 2.05), grain(OAKY, OAKY_D, 2, 60, .6), .018); o.box((PX - .15, PY, 1.84), (.40, .060, .060), grain(OAKY, OAKY_D, 0, 60, .6), .014); o.rod((PX - .02, PY, 1.62), (PX - .20, PY, 1.85), .022, grain(OAKY, OAKY_D, 0, 60, .6))
+    o.line([(PX - .29, PY, 1.85), (PX - .29, PY, 1.79), (PX - .275, PY, 1.765), (PX - .30, PY, 1.75)], .009, iro); pat(o, (PX - .10, PY, 1.905), (.20, .038, .026))
+    BX, BY = 1.16, -.86   # a stool with two rolled towels and one folded, and a bucket
+    o.box((BX, BY, .395), (.42, .32, .045), cedar(0, CEDE), .016); [o.rod((BX + g * .15, BY + h * .10, .40), (BX + g * .18, BY + h * .13, -.03), .024, cedar(2, CED2)) for g in (-1, 1) for h in (-1, 1)]
+    towel = lambda a, b: (lambda x, y, z: mix(lumpy(a, b, .4, 60)(x, y, z), 0xF6EFE0, .8 * (np.abs(np.abs(x - BX) - .115) < .014)))
+    o.P(lambda x, y, z: rbox(x, y, z, (BX, BY, .470), (.170, .115, .034), .028) - .003 * noise(x, y, z, 50) + .006 * np.exp(-((z - .470) / .006) ** 2), towel(0xB4543C, 0x8A3A2A), (BX - .18, BX + .18, BY - .125, BY + .125, .43, .51), .002)
+    for k, (a, b) in enumerate(((0xEFE3CC, 0xCDBB9A), (0x6F8F86, 0x4E6C64))):
+        yy = BY - .055 + k * .112; o.P(lambda x, y, z, yy=yy: smax(np.hypot(y - yy, z - .556) - .052 + .004 * (np.sin(np.hypot(y - yy, z - .556) * 420) > .2) * (np.abs(x - BX) > .14) - .002 * noise(x, y, z, 60), np.abs(x - BX) - .150, .012), towel(a, b), (BX - .16, BX + .16, yy - .06, yy + .06, .50, .62), .001)
+    bk = (1.06, -1.22, 0); o.lathe([(0, 0), (.110, 0), (.140, .230), (.124, .230), (.100, .024), (0, .022)], lambda x, y, z: mix(cedar(2, CED2)(x, y, z), 0x4E2F1A, .6 * (np.abs((np.arctan2(y - bk[1], x - bk[0]) / tau * 14) % 1 - .5) > .45)), bk, .004)
+    for z, q in ((.05, .121), (.175, .137)): o.torus((bk[0], bk[1], z), q, .007, iro)
+    o.line([(bk[0] - .13, bk[1], .215), (bk[0] - .10, bk[1], .33), (bk[0], bk[1], .375), (bk[0] + .10, bk[1], .33), (bk[0] + .13, bk[1], .215)], .009, iro)
+    for a0, r_, sx, sy in ((35, .30, 1, 1.3), (-25, .24, .9, 1.2), (150, .30, 1, 1.3), (205, .26, 1, 1.2), (60, .22, 1.2, .9)): a = math.radians(a0); drift(o, math.cos(a) * (TR + .05), math.sin(a) * (TR + .05), r_, sx, sy, .42)
+    p.node('TubWater', (0, 0, TW)); p.node('TubSeat', (-.62, 0, 0)); p.node('TubStep', (0, -1.95, 0)); p.node('TubStove', (SX, SY + .36, .47)); p.node('TubSmoke', (SX, SY, 2.72)); p.node('TubLamp', (PX - .29, PY, 1.75))
 
 
 if __name__ == '__main__':
