@@ -527,6 +527,7 @@ func _start_autopilot() -> void:
 	if "--check" in args and from_inn and branch.is_empty() and "--mine" not in args:
 		await CheckRun.part("ambient", func(): return await load("res://scripts/check_ambient.gd").new().run(player, get_parent()))
 		await CheckRun.part("tunnel", func(): return await load("res://scripts/check_tunnel.gd").new().run(self, player, Cellar.inst.get_parent()))
+		await CheckRun.part("wood", func(): return await load("res://scripts/check_wood.gd").new().run(player, Cellar.inst.get_parent()))
 		await CheckRun.part("solid", func(): return await load("res://scripts/check_solid.gd").new().run(player, Cellar.inst.get_parent()))
 	if "--check" in args and "--mine" in args:
 		_to_mine()

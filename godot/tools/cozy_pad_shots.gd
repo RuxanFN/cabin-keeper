@@ -47,15 +47,4 @@ func _run() -> void:
 	old.draw_stir(0, S, Vector2(0.5, 1.55), false, Color(0xC9792EFF), 2, 3.0)
 	st.draw(0.15, S, Vector2(0.5, 1.55), false, 3.0)
 	await shot("stir")
-	var ax := CozyAxe.new()
-	pad = ax
-	var T0 := {"a": -0.13, "x": 56 + cos(-0.13) * 5, "y": 40 + sin(-0.13) * 5 * 0.85, "knot": null}
-	var cases := [["idle", {}, T0, null], ["raised", {"t": 1.0, "by_key": true, "x": 60.0, "y": 42.0}, T0, null],
-		["knot", {"t": 2.0, "by_key": true, "x": 50.0, "y": 38.0}, {"a": 0.0, "x": 46.0, "y": 40.0, "knot": Vector2(67, 40 + 6 * 0.85)}, "knot"],
-		["birch", {"t": 4.0, "by_key": true, "x": 54.0, "y": 40.0}, {"a": -0.26, "x": 56 + cos(-0.26) * 10, "y": 40 + sin(-0.26) * 10 * 0.85, "knot": null}, "birch"]]
-	for C in cases:
-		var S := {"split": null, "hold": 0.0, "sw": null, "draw": null}
-		old.draw_axe(0, S, C[1], C[2], Vector2(1, 1), {}, C[3], 3, [4.8, 10.5] if C[3] != "birch" else [7.68, 16.8], 3.0)
-		ax.paint(0.016, old, S, C[1], C[2], C[3], [4.8, 10.5] if C[3] != "birch" else [7.68, 16.8], 3, 3.0)
-		await shot("axe_" + C[0])
 	quit()

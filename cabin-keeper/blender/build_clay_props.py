@@ -5,7 +5,7 @@ of the same name: same origin, same size, and the same names on the parts the ga
 
   blender.exe -b --factory-startup --python build_clay_props.py -- <set>[,<set>] [--out <dir>] [--only Item_mug,Ing_corn] [--preview <png>]
 
-Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): pantry, room, yard, potty, grass, bags, keeps, coffee, groceries, keys, plant, birds, wood, lanterns, parlour, tools, drive, pond, kitchen, chop, ice, held, journal, stove, cat, shed, chores. --preview draws the sculpts in a sheet and
+Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): pantry, room, yard, potty, grass, bags, keeps, coffee, groceries, keys, plant, birds, wood, lanterns, parlour, tools, drive, pond, kitchen, chop, ice, held, journal, stove, cat, shed, chores, logholder. --preview draws the sculpts in a sheet and
 writes no glb. The game finds them through Hands.CLAY (scripts/hands.gd). The kit is clay_kit.py; shapes several props share are in clay_props_lib.py.
 """
 import os, sys, time
@@ -17,7 +17,7 @@ A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = A[A.index('--out') + 1] if '--out' in A else os.path.join(HERE, '..', '..', 'godot', 'assets', 'models')
 ONLY = A[A.index('--only') + 1].split(',') if '--only' in A else None
 TINT = {'MugRed': 0xA84338}   # what a tinted part is until the game says otherwise (white if not here)
-SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048, 'keys': 1024, 'plant': 2048, 'birds': 1024, 'wood': 2048, 'lanterns': 2048, 'parlour': 2048, 'tools': 2048, 'drive': 2048, 'pond': 2048, 'kitchen': 2048, 'chop': 1024, 'ice': 1024, 'held': 2048, 'journal': 2048, 'stove': 4096, 'cat': 2048, 'shed': 4096, 'chores': 1024}
+SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048, 'keys': 1024, 'plant': 2048, 'birds': 1024, 'wood': 2048, 'lanterns': 2048, 'parlour': 2048, 'tools': 2048, 'drive': 2048, 'pond': 2048, 'kitchen': 2048, 'chop': 1024, 'ice': 1024, 'held': 2048, 'journal': 2048, 'stove': 4096, 'cat': 2048, 'shed': 4096, 'chores': 1024, 'logholder': 1024}
 def prop(kind, name, vox=.003):
     def wrap(fn): SETS.setdefault(kind, []).append((name, vox, fn)); return fn
     return wrap
@@ -1858,6 +1858,22 @@ def cocoa_spill(p):   # what goes over: runs down the mug's side (each from a no
     c = p.part('Puddle', 420); rim = lambda a: .078 + .012 * np.sin(3 * a + .4) + .008 * np.sin(5 * a + 2)
     def d(x, y, z): q = np.hypot(x, y); e = (q - rim(np.arctan2(y, x))) / .012; return smax((z - .0048 * np.sqrt(np.clip(1 - np.clip(e + 1, 0, 1) ** 2, 0, 1)) - .0002) * .7, q - rim(np.arctan2(y, x)), .002)
     c.P(d, lambda x, y, z: mix(brown_(x, y, z), 0xB98A5E, .55 * bump(np.hypot(x, y), rim(np.arctan2(y, x)) - .007, .003)), (-.102, .102, -.102, .102, -.001, .009), .0009)
+
+
+# ================================================================ the firewood holder by the hearth (Christian, 2027-01-01): empty, the game lays your own pieces in it (log_rack.gd)
+@prop('logholder', 'Item_logholder', .0032)
+def logholder(p):   # an arched niche of dark oak on a tray, a plank back, two iron bands. Its back to the wall at y .15, the tray's floor at z .072
+    c = p.part('Holder', 2600); w, h, t = .255, .70, .040; oak = grain(0x5A3A26, 0x33201A, 2, 90, .55)
+    arch = lambda x, z, r: np.where(z > h, np.hypot(x, z - h) - r, np.abs(x) - r)
+    c.P(lambda x, y, z: smax(smax(np.abs(arch(x, z, w - t / 2)) - t / 2, np.abs(y) - .145, .012), -z, .01) - .002 * noise(x, y, z, 9), oak, (-w - .01, w + .01, -.155, .155, 0, h + w + .02))
+    seam = lambda x: np.abs(((x + .0425) / .085) % 1 - .5) * .085
+    c.P(lambda x, y, z: smax(smax(arch(x, z, w - .02), np.abs(y - .130) - .014, .004), -.0425 + seam(x) + .002, .004),
+        lambda x, y, z: mix(grain(0x8A6242, 0x5E3E28, 2, 110, .5)(x, y, z), 0x3A2519, .7 * (np.abs(seam(x) - .0425) < .003)), (-w, w, .11, .15, 0, h + w))
+    c.box((0, -.020, 0), (w * 2 + .05, .350, .072), grain(0x5A3A26, 0x33201A, 0, 90, .55), .016)
+    for z in (.20, .58): c.P(lambda x, y, z_, z=z: smax(smax(np.abs(np.abs(x) - w) - .0045, np.abs(y) - .150, .003), np.abs(z_ - z) - .012, .003), lumpy(0x3A3C40, 0x26282B, .4, 60), (-w - .01, w + .01, -.155, .155, z - .016, z + .016), .002)
+    for s in (-1, 1):
+        for z in (.20, .58):
+            for y in (-.095, .060): c.ball((s * (w + .005), y, z), (.005, .007, .007), 0x54575C, .002)
 
 
 # ================================================================ build

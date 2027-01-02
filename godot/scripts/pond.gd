@@ -440,7 +440,7 @@ func light_brazier() -> bool:
 	if int(n.get("wood", 0)) <= 0:
 		_note("You need firewood for the brazier.")
 		return false
-	n["wood"] = int(n.wood) - 1
+	Chopping.use_one()
 	n["brazier"] = true
 	_note("Brazier lit. Warm up here.")
 	return true

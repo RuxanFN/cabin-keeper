@@ -66,7 +66,7 @@ var stow := 0.0      ## cooking.gd: 0..1, lowered out of view while your hands a
 var _stowed := 0.0             ## and as `_hand` stands now: `stow` may have changed since
 var drop := 0.0      ## notebook.gd: what you hold drops out of view while both mittens are on the book (1.0 hand.position.y -= smoother(NB.k) * .5)
 var scoop := {}      ## porch_snow.gd sets {t} (already scaled by SCOOP_PACE) while the shovel digs; empty = carried
-var axe_pose := {}   ## chopping.gd sets {x, y, z, rx, rz, w} (1.0 AXE_POSE) while the axe is raised or swinging; empty = at rest.
+var axe_pose := {}   ## chopping.gd sets {x, y, z, rx, rz, w} while the axe is raised or swinging; empty = at rest.
                      ## felling.gd's sideways swing adds q (the axe's whole turn) left (0..1, the second hand on the handle) and glint (0..1)
 var rod_pose := {}   ## fishing.gd sets what the rod is doing (see rod_anim.gd); empty = carried
 var rod: RodAnim = null   ## while the rod is held
@@ -251,6 +251,7 @@ const SOUP := ["Item_bowl", "Item_spoon"]   ## in clay (blender/build_clay_soup.
 ## The inn's props in clay (blender/build_clay_props.py), in place of the 1.0 models of the same names: file clay_<set>.glb -> its props.
 const CLAY := {
 	"plant": ["Item_bigplant"],
+	"logholder": ["Item_logholder"],
 	"parlour": ["Decor_gramophone", "Item_chest"],
 	"chores": ["Item_wipecloth", "Cocoa_spill"],
 	"pantry": ["Ing_potato", "Ing_carrot", "Ing_onion", "Ing_turnip", "Ing_mushroom", "Ing_corn", "Ing_oats", "Ing_barley", "Ing_honey", "Ing_milk", "Ing_cream", "Ing_cocoa", "Item_mug"],
@@ -712,7 +713,7 @@ func _animate(key: String) -> void:
 			_pose_axe(pivot, 0.35 + sin(_t * 2.0) * 0.02)
 		else:
 			_pose_axe(pivot, float(axe_pose.rx), float(axe_pose.rz), axe_pose.get("q"))
-			_hand.position += Vector3(axe_pose.x, axe_pose.y, axe_pose.z)
+			_hand.position += Vector3(axe_pose.x, axe_pose.y, axe_pose.z) + (axe_pose.get("rise", Vector3.ZERO) as Vector3)
 			_glint(float(axe_pose.get("glint", 0.0)))
 	elif key == "shovel":
 		_animate_shovel()
@@ -1347,6 +1348,9 @@ func _follow_grip() -> void:
 	var at: Vector3 = _grip.at
 	var k: float = axe_pose.get("left", 0.0)   # the left mitten comes onto the handle and the right one slides up it
 	var lean := Vector3(axe_pose.x, axe_pose.y, axe_pose.z) * LEAN * k if k > 0.0 else Vector3.ZERO
+	if axe_pose.has("rise"):   # splitting a log (chopping.gd): one hand, and the whole arm goes up with it
+		lean += axe_pose.rise
+		k = 0.0
 	_grip_arm(_grip.arm, at + (_grip.to_head as Vector3).normalized() * HANDS_APART * k, turn, lean, false, 0.0)
 	var second: Node3D = _grip.get("arm2")
 	if second == null:

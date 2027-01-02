@@ -312,6 +312,7 @@ func _press(id: String) -> void:
 			_take_off()
 			return
 		"night":
+			GameState.keep_logs()
 			g.night = clampi(int(_night.text), 1, 99)
 			g.tutDone = true
 			GameState.n = GameState.fresh_night()

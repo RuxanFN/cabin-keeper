@@ -6,11 +6,11 @@ extends Node3D
 signal landed   ## it lies where `to` is
 signal done     ## and the hand is away
 
-const BACK := 0.24     ## s: drawn back, ...
-const THROW := 0.17    ## ... swung, ...
-const FLY := 0.40      ## ... through the air, ...
-const HOP := 0.16      ## ... one short hop, ...
-const HAND := 0.46     ## and the hand out of sight after it lets go
+const BACK := 0.19     ## s: drawn back, ...
+const THROW := 0.14    ## ... swung, ...
+const FLY := 0.32      ## ... through the air, ...
+const HOP := 0.13      ## ... one short hop, ...
+const HAND := 0.36     ## and the hand out of sight after it lets go
 const SIZE := Vector3(0.72, 0.78, 0.66)       ## of a split third of a log (thick, long, wide): one size on the floor, in the hand, in the air and on the fire
 const GRIP := Vector3(0, 0.043, 0)            ## its middle, over its foot
 const CUP := Vector3(0, -0.0325, -0.004)     ## the hollow of the 'log' mitten (keeper_arms.py mitt_log), in the arm's own space
@@ -19,6 +19,9 @@ static var HOLD := Transform3D(Basis.from_euler(Vector3(0.35, 0.95, 0.3), EULER_
 
 var hands: Hands
 var to: Callable       ## where it comes to lie, in the world
+var pace := 1.0         ## how fast all of it goes
+var spin := TAU         ## rad it turns over in the air
+var rigid := false      ## the hand and the piece go as they are, without turning (log_rack.gd)
 var _t := 0.0
 var from: Transform3D   ## where the log was held, ...
 var was: Transform3D    ## ... and how the arm was drawn (Hands.hand_off)
@@ -30,10 +33,10 @@ var _open: Array = []   ## the same arm with its hand opening: half way, then fl
 var _down := false
 
 
-## One split piece, lying along x with its bark up.
-static func piece() -> Node3D:
+## One split piece, lying along x with its bark up: the next one you hold, or a birch one or not as asked.
+static func piece(birch: bool = int(GameState.n.get("birchWood", 0)) > 0) -> Node3D:
 	var o := Node3D.new()
-	var s := Hands.clone_item("Item_birchsplit" if int(GameState.n.get("birchWood", 0)) > 0 else "Item_split")
+	var s := Hands.clone_item("Item_birchsplit" if birch else "Item_split")
 	s.basis = Basis(Vector3.BACK, PI / 2.0) * Basis.from_scale(SIZE)
 	s.position = GRIP
 	o.add_child(s)
@@ -111,7 +114,7 @@ func _swing(t: float) -> Transform3D:
 
 
 func _process(dt: float) -> void:
-	_t += dt
+	_t += dt * pace
 	hands.stow = maxf(hands.stow, 1.0)   # the next piece waits until this one is thrown (cooking.gd raises it again)
 	if is_instance_valid(hands.held):
 		hands.held.visible = false   # lowered alone, its end still showed under the one you throw
@@ -123,7 +126,10 @@ func _process(dt: float) -> void:
 	if was != Transform3D.IDENTITY:   # out of the way it carried it
 		dir = was.basis.z.normalized().lerp(dir.normalized(), smoothstep(0.0, BACK, _t))
 	hands._aim_arm(_arm, p, dir, x.basis.orthonormalized() * Vector3.RIGHT, false, Hands.ARM_SCALE, Vector3.RIGHT)   # turned as it carried the wood, the wrist straight
-	_arm.global_position = p - _arm.global_basis.orthonormalized() * CUP * Hands.ARM_SCALE
+	if rigid and was != Transform3D.IDENTITY:
+		_arm.transform = was.translated(p - from * GRIP)
+	else:
+		_arm.global_position = p - _arm.global_basis.orthonormalized() * CUP * Hands.ARM_SCALE
 	hands.sleeve(_arm)
 	if _t >= go:   # the fingers open as it lets go
 		var o: Node3D = _open[0 if _t < go + 0.05 else 1]
@@ -151,12 +157,12 @@ func _fly(t: float) -> void:
 	var q := clampf(t / FLY, 0.0, 1.0)
 	var end: Transform3D = to.call()
 	end.origin -= end.basis * GRIP   # `piece` rides GRIP over its foot
-	var spin := Basis(end.basis.x.normalized(), -TAU * (1.0 - pow(1.0 - q, 1.4)))
+	var over := Basis(end.basis.x.normalized(), -spin * (1.0 - pow(1.0 - q, 1.4)))
 	var rot := Basis(_start.basis.get_rotation_quaternion().slerp(end.basis.get_rotation_quaternion(), q))
 	var hop := clampf((t - FLY) / HOP, 0.0, 1.0)
 	var at := _start.origin.lerp(end.origin, q) + Vector3.UP * (0.16 * 4.0 * q * (1.0 - q) + 0.035 * 4.0 * hop * (1.0 - hop))
-	_log.global_transform = Transform3D(spin * rot * Basis(Vector3.UP, 0.12 * sin(hop * PI)), at)
-	if t >= FLY and t - get_process_delta_time() < FLY:
+	_log.global_transform = Transform3D(over * rot * Basis(Vector3.UP, 0.12 * sin(hop * PI)), at)
+	if t >= FLY and t - get_process_delta_time() * pace < FLY:
 		Sfx.play("wood", end.origin)
 	if hop >= 1.0:
 		_down = true

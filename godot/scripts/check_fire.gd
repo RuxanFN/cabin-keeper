@@ -67,13 +67,12 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	if chop._raise.is_empty():
 		return "E at the block with a log did not raise the axe"
 	chop.chop_now("perfect")
-	var painted := false
+	var flew := 0
 	for i in 90:
 		await get_tree().physics_frame
-		var sp = chop._pad.S.split
-		painted = painted or (sp != null and sp.has("dressed") and sp.parted)
-	if not painted:
-		return "the axe pad did not paint the split log"
+		flew = maxi(flew, chop._pieces.size())
+	if flew != 3:
+		return "the log split into %d pieces" % flew
 	if n.blockLog or int(n.wood) < 4 or int(n.axeStreak) != 1:
 		return "a perfect swing left blockLog %s, wood %s, streak %s" % [n.blockLog, n.wood, n.get("axeStreak")]
 	# a miss does not split in one blow
@@ -84,6 +83,8 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	chop.chop_now("miss")
 	for i in 90:
 		await get_tree().physics_frame
+	if not chop._view.visible or float(chop._view.mat.get_shader_parameter("crack")) < 0.2:
+		return "a missed blow left no crack in the log"
 	if not n.blockLog or int(n.chops) != 1 or int(n.axeStreak) != 0:
 		return "a miss left blockLog %s, chops %s, streak %s" % [n.blockLog, n.chops, n.axeStreak]
 	n["blockLog"] = false

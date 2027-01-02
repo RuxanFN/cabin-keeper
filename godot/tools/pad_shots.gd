@@ -13,12 +13,6 @@ const COOKIE := {   # cocoa.gd COOKIE (its colours only; this tool runs without 
 var bad := 0
 
 
-func sway(t: float, knot: bool) -> Vector2:   # 1.0 axeSway with MG.axeSeed = 1
-	var k := (1.9 if knot else 1.0) * (1.2 + t * 1.7)
-	var s := 1.0
-	return Vector2(k * (sin(t * 2.1 + s) + 0.5 * sin(t * 4.7 + s * 2.0)), k * 0.8 * (sin(t * 1.6 + s * 3.0) + 0.5 * sin(t * 5.3 + s)))
-
-
 func shot(art: PadArt, name: String) -> void:
 	art.img.save_png(OUT + "gd_" + name + ".png")
 	var ref := Image.load_from_file(ProjectSettings.globalize_path(OUT + "ref_" + name + ".png"))
@@ -50,22 +44,6 @@ func shot(art: PadArt, name: String) -> void:
 func _init() -> void:
 	var t := 3.0
 	var art := PadArt.new()
-	var T0 := {"a": -0.13, "x": 56 + cos(-0.13) * 5, "y": 40 + sin(-0.13) * 5 * 0.85, "knot": null}
-	var S := {"split": null, "hold": 0.0, "sw": null, "draw": null}
-	var radii := [4.8, 10.5]
-	art.draw_axe(0, S, {}, T0, Vector2.ZERO, {}, null, 2, radii, t)
-	shot(art, "axe_idle")
-	S.draw = null
-	var A := {"t": 1.0, "by_key": true, "x": 60.0, "y": 42.0}
-	art.draw_axe(0, S, A, T0, sway(1.0, false), {}, null, 2, radii, t)
-	shot(art, "axe_raised")
-	S.draw = null
-	A = {"t": 2.0, "by_key": true, "x": 50.0, "y": 38.0}
-	art.draw_axe(0, S, A, {"a": 0.0, "x": 46.0, "y": 40.0, "knot": Vector2(67, 40 + 6 * 0.85)}, sway(2.0, true), {}, "knot", 2, radii, t)
-	shot(art, "axe_knot")
-	S.draw = null
-	art.draw_axe(0, S, {}, {"a": -0.26, "x": 56 + cos(-0.26) * 10, "y": 40 + sin(-0.26) * 10 * 0.85, "knot": null}, Vector2.ZERO, {}, "birch", 2, [7.68, 16.8], t)
-	shot(art, "axe_birch")
 	var soup := Color(0xC9792EFF)
 	art.draw_stir(0, {"cx": 15.0, "cy": 10.0, "w": 1.0, "spin": 2.0, "by_key": true}, Vector2(0.5, 1.55), false, soup, 2, t)
 	shot(art, "stir")
