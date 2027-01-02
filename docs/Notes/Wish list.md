@@ -7,6 +7,9 @@ Everything here should be high quality, with no mistakes. **When an item is fini
 Christian played `play/jan1` (the merged test build). Split over twelve chats in four tracks; each chat owns one heading below and deletes its own items in its pull request. Rules: `D:\CabinKeeper\chat-rules-2027-01-02.md`. Ideas that are not to be built yet: [[Day and night ideas]].
 
 ### A2 cutting and soup
+- [ ] FIRST, still wrong in the merged build (Christian, 2027-01-01, "really ugly"): the paper bag is picked up underhand and then flips. The hand comes to it overhand, takes it, and stays just like that
+- [ ] FIRST, same build: firewood turns in midair, teleports into the hand, and the hand then jerks into its normal place. The hand closes on it, lifts it, and that is the hold: no turning, no teleport, no jerk
+- [ ] The same for everything you pick up: once it is in the hand, neither it nor the hand turns or moves into a second pose. Judged by watching the real pickup in the game frame by frame, not by a check alone
 - [ ] The knife rests through the counter
 - [ ] Entering cutting: zoom in first, then pick up the knife (today a cut-off arm is seen grabbing it)
 - [ ] The knife comes down faster
