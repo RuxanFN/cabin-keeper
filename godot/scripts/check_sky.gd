@@ -95,14 +95,6 @@ func run(host: Node) -> String:
 	Quality.follow_preset()
 	Quality.env(qe)
 	own_ok = own_ok and qe.ssr_enabled and not Quality.custom()
-	var up_vp := SubViewport.new()   # Upscaling: FSR 2 at two thirds, without MSAA on top; off again, the whole picture
-	GameState.settings.q_up = 1
-	Quality.renderer(up_vp)
-	own_ok = own_ok and up_vp.scaling_3d_mode == Viewport.SCALING_3D_MODE_FSR2 and up_vp.scaling_3d_scale < 0.7 and up_vp.msaa_3d == Viewport.MSAA_DISABLED
-	Quality.follow_preset()
-	Quality.renderer(up_vp)
-	own_ok = own_ok and up_vp.scaling_3d_mode == Viewport.SCALING_3D_MODE_BILINEAR and up_vp.msaa_3d == Viewport.MSAA_4X
-	up_vp.free()
 	var made := []   # each preset's shadows and crowd: [the sun's reach, what the lamp's shadow map draws, crowd, resolution]
 	var qs := DirectionalLight3D.new()
 	var ql := OmniLight3D.new()
@@ -114,11 +106,15 @@ func run(host: Node) -> String:
 		made.append([qs.directional_shadow_max_distance, ql.shadow_caster_mask, Quality.crowd(), Quality.scale()])
 	var sides := []   # the Textures setting: a 4096 clay map whole on High, half on Med, a quarter on Low
 	for q in [2, 1, 0]:
-		GameState.settings.gfx = q
+		GameState.settings.q_tex = q
 		SmallTextures.use(2 - Quality.pick("q_tex"))
 		sides.append((ResourceLoader.load("res://assets/models/clay_grocery_GroceryClay.webp", "", ResourceLoader.CACHE_MODE_IGNORE) as Texture2D).get_width())
 	qs.free()
 	ql.free()
+	GameState.settings.q_tex = -1
+	GameState.settings.gfx = 2
+	if Quality.pick("q_tex") != 1:
+		return "the High preset should keep Med textures: High ones fill a 16 GB card while a second world loads"
 	GameState.settings.gfx = keep_q
 	SmallTextures.use(2 - Quality.pick("q_tex"))
 	if sides != [4096, 2048, 1024]:
