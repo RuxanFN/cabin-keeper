@@ -1,6 +1,6 @@
 class_name CheckKennel
 ## The husky kennel (kennel.gd), part of `-- --inn --check` (alone: `--only kennel`): the trails are clear, a parcel goes out behind the dogs and is paid
-## for once a day, longer trails open in turn, and Aila visits a friend.
+## for once a day, and longer trails open in turn.
 
 const DT := 1.0 / 60.0
 
@@ -9,7 +9,7 @@ static func run(road: Node3D, player: CharacterBody3D) -> String:
 	var at := player.global_position
 	var yaw := player.rotation.y
 	var keep := GameState.g.duplicate(true)
-	GameState.g["husky"] = {"parcels": 0, "bond": 0, "pet": -1, "day": -1, "done": []}
+	GameState.g["husky"] = {"parcels": 0, "day": -1, "done": []}
 	var why = await _run(road, player)   # untyped: a script error inside returns null
 	GameState.g = keep
 	player.global_position = at
@@ -91,16 +91,6 @@ static func _run(road: Node3D, player: CharacterBody3D):
 		if ken.loaded >= 0:
 			return "trail %d's parcel went out twice in a day" % k
 		await tree.create_timer(0.6).timeout
-	# Aila
-	if int(GameState.g.husky.bond) < Kennel.FRIEND:
-		return "three parcels do not make Aila a friend"
-	var bond := int(GameState.g.husky.bond)
-	ken.stroke(0)
-	ken.stroke(0)
-	if int(GameState.g.husky.bond) != bond + 1:
-		return "stroking Aila counts more than once a day"
-	if HuskyVisit.comes(4, 0) or not HuskyVisit.comes(4, Kennel.FRIEND) or HuskyVisit.comes(5, 99):
-		return "Aila visits on the wrong nights"
 	GameState.g.husky.day = -1
 	if Kennel.sent(0):
 		return "a new day brings no new parcels"

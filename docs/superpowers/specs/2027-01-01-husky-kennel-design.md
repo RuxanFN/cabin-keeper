@@ -1,10 +1,10 @@
 # Husky kennel and dog sled
 
-Kevin, 2027-01-01, from [[Wish list]]: drive a dog sled, deliver parcels for coins, open new trails, and bond with a dog that visits the cabin. He was away and asked for no questions, so the choices below are Claude's.
+Kevin, 2027-01-01, from [[Wish list]]: drive a dog sled, deliver parcels for coins, and open new trails. He was away and asked for no questions, so the choices below are Claude's. Later that day he had a fourth dog, Aila, who visited the cabin, taken out.
 
 ## What it is
 
-Solveig Dahl keeps four huskies by the fair's road: Aila (grey, the leader), Bandit (black), Ginger (red) and Willow (white). Three parcels stand on her rack every day, one for each trail. You take one, the dogs run to the sled, and you drive them over the river bridge to a far cabin, drop the parcel in its box, and ride the loop home.
+Solveig Dahl keeps three huskies by the fair's road: Bandit (black), Ginger (red) and Willow (white, the leader). Three parcels stand on her rack every day, one for each trail. You take one, the dogs run to the sled, and you drive them over the river bridge to a far cabin, drop the parcel in its box, and ride the loop home.
 
 | Trail | Cabin | Length | Pay | Opens after |
 |---|---|---|---|---|
@@ -14,7 +14,6 @@ Solveig Dahl keeps four huskies by the fair's road: Aila (grey, the leader), Ban
 
 - **Driving:** W faster, S slower, A and D steer. The packed snow is quick, the deep snow beside it slow. You cannot crash or get lost. Keep to the packed snow for most of the way out and you earn a quarter more.
 - **Stopping:** the sled stops by itself at the box. Stand still anywhere else and E takes you back to the kennel; an undelivered parcel goes back on the rack.
-- **Aila:** stroking her counts once a day, each delivery counts twice. At 6 she starts to visit the cabin, every third night, and sleeps there until morning.
 
 ## Approaches
 
@@ -26,4 +25,3 @@ Solveig Dahl keeps four huskies by the fair's road: Aila (grey, the leader), Ban
 
 - The kennel stands by the fair's road instead of out on `east_snowfield`, so no new road had to be cut. The snowfield is the sled country.
 - Parcels go into boxes. The far cabins have no people to meet yet.
-- Aila does not meet Biscuit in any special way yet.

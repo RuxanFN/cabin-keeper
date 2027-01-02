@@ -1,13 +1,13 @@
 class_name DogSled
 extends Node3D
-## The kennel's sled and its run (kennel.gd): you stand on the runners behind the basket, four dogs in pairs ahead. It follows its trail
+## The kennel's sled and its run (kennel.gd): you stand on the runners behind the basket, three dogs ahead, one leading a pair. It follows its trail
 ## (sled_trails.gd); W calls the dogs on, S is the brake, A and D lean it across. On the packed snow they fly; in the deep snow beside it they wade.
 ## At the cabin it stops by the parcel box: E leaves the parcel and you are paid, more if you kept to the trail. Then the loop runs home.
 
 const LIB := preload("res://assets/models/clay_dogsled.glb")
 const START := 3.0
-const AHEAD := [4.75, 3.05, 3.05, 4.75]      ## m from the sled's middle to each dog's: Aila and Willow lead
-const SIDE := [-0.34, -0.36, 0.36, 0.34]
+const AHEAD := [3.05, 3.05, 4.75]            ## m from the sled's middle to each dog's: Willow leads
+const SIDE := [-0.36, 0.36, 0.0]
 const FOOT := Vector3(0, 0.085, 1.26)        ## on the runners' tails
 const EYE := 1.50
 const GRIP := Vector3(0, 1.00, 0.62)         ## build_clay_kennel.py
@@ -32,7 +32,7 @@ var auto := Vector2.INF      ## the check's and the pictures' keys (x: steered f
 var load_at := Transform3D()
 var hud: FairHud
 var paid := 0
-var _xs := [0.0, 0.0, 0.0, 0.0]
+var _xs := [0.0, 0.0, 0.0]
 var _keeper: Node3D
 var _sitter: KeeperBody
 var _arms: Array = []
@@ -96,7 +96,7 @@ func _says() -> String:
 
 ## The ganglines; the kennel is still taking in its children while this one gets ready.
 func rig() -> void:
-	for i in 5:
+	for i in Kennel.TEAM.size() + 1:
 		_lines.append(ken._rope(Color(0.20, 0.17, 0.16) if i else Color(0.72, 0.60, 0.40)))
 
 
@@ -113,7 +113,7 @@ func home(to: int) -> void:
 	v = 0.0
 	vx = 0.0
 	given = false
-	_xs = [0.0, 0.0, 0.0, 0.0]
+	_xs = [0.0, 0.0, 0.0]
 	_place(0.0)
 	if is_inside_tree():
 		reset_physics_interpolation()
@@ -172,7 +172,7 @@ func finish() -> void:
 		if not given:
 			ken.parcels[k].transform = ken._places[k]
 		l = START
-		_xs = [0.0, 0.0, 0.0, 0.0]
+		_xs = [0.0, 0.0, 0.0]
 		x = 0.0
 		v = 0.0
 		vx = 0.0
@@ -265,7 +265,7 @@ func _physics_process(dt: float) -> void:
 	_yip -= dt
 	if _yip < 0.0:
 		_yip = randf_range(9.0, 18.0)
-		Sfx.play("husky_bark", ken.dogs[randi() % 4].global_position, 0.5)
+		Sfx.play("husky_bark", ken.dogs.pick_random().global_position, 0.5)
 
 
 func _run(dt: float, keys: Vector2) -> void:
@@ -337,7 +337,7 @@ func _pay() -> void:
 	_say_t = 6.0
 	if opened != "":
 		get_tree().create_timer(6.2).timeout.connect(func(): if riding: _tell("The trail to %s is open" % opened))
-	Kennel.befriend(2)   # saves too
+	GameState.save_game()
 
 
 ## The sled on the snow, its parcel in it and the dogs ahead of it.
@@ -356,7 +356,7 @@ func _place(dt: float) -> void:
 		return
 	if not given and not _busy:
 		ken.parcels[k].transform = transform * load_at
-	for i in 4:
+	for i in _xs.size():
 		_xs[i] = lerpf(_xs[i], clampf(x + vx * 0.28 * AHEAD[i] / 4.0, -SledTrails.wide(k, l + AHEAD[i]), SledTrails.wide(k, l + AHEAD[i])), 1.0 - exp(-dt * 5.0))
 		var at := place_of(i)
 		var d := ken.dogs[i]
@@ -373,10 +373,10 @@ func _ropes() -> void:
 	var mid := func(i: int, j: int, back: float) -> Vector3:
 		var a := ken.dogs[i].global_transform * Vector3(0, 0.36, -0.38 - back)
 		return a.lerp(ken.dogs[j].global_transform * Vector3(0, 0.36, -0.38 - back), 0.5)
-	var far: Vector3 = mid.call(0, 3, 0.45)
-	var near: Vector3 = mid.call(1, 2, 0.45)
+	var far: Vector3 = mid.call(2, 2, 0.45)
+	var near: Vector3 = mid.call(0, 1, 0.45)
 	ken._stretch(_lines[0], tug, far)
-	for i in 4:
-		ken._stretch(_lines[i + 1], far if i in [0, 3] else Geometry3D.get_closest_point_to_segment(near, tug, far), ken.dogs[i].global_transform * (Husky.TUG + Vector3(0, ken.dogs[i].body.position.y, 0)))
+	for i in ken.dogs.size():
+		ken._stretch(_lines[i + 1], far if i == 2 else Geometry3D.get_closest_point_to_segment(near, tug, far), ken.dogs[i].global_transform * (Husky.TUG + Vector3(0, ken.dogs[i].body.position.y, 0)))
 	for r in _lines:
 		r.visible = true
