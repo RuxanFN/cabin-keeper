@@ -378,6 +378,11 @@ func play(sound: String, pos = null, vol := 1.0, pitch := 1.0, bus := "SFX", siz
 		_sound(_cache[key], pos, vol, pitch * (1.0 if sound == "shop_bell" else randf_range(0.97, 1.03)), bus, size)
 
 
+## `sound` if it has been recorded, else the nearest one there is.
+func either(sound: String, other: String) -> String:
+	return sound if index.has(sound) else other
+
+
 ## Money came in: a handful of coins, or a shower of them, a step higher each time it keeps coming.
 func earn(amount: int) -> void:
 	var now := Time.get_ticks_msec()

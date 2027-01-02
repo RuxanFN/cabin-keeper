@@ -121,6 +121,7 @@ func fresh_game() -> Dictionary:
 		"playtime": 0.0,   # 2.0: seconds played, for the title's Saves
 		"wake": {}, "shelves": null, "bag": [],   # 2.0: the first night (wake.gd), and a bag of groceries on its way home (shop_basket.gd)
 		"food": [], "togo": [],   # 2.0: bought in town, in your hands and to carry home (town_food.gd)
+		"tipJar": {"n": 0, "size": 0, "due": 0},   # 2.0: the tip jar (tip_jar.gd)
 		"tickets": 0, "prizes": {}, "photos": [],   # 2.0: PhotoMode's album, and the arcade's tickets (arcade.gd) and what they bought (id -> count)
 	}
 

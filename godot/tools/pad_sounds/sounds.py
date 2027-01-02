@@ -419,9 +419,25 @@ DAWN = {   # the night goes by and you wake (Kevin, 2027-01-02; scripts/night_fl
     'wake_up': (2, 3.0, 'a thick soft quilt being slowly pushed back on a wooden bed: warm heavy cotton rustling and folding over, close and clear, unhurried, then one tiny creak of the bed. No breathing, no voice'),
 }
 
-WHOLE = ['stove_tick', 'mouse_wall', 'woodpecker', 'geese', 'plow_far', 'above_steps', 'library_cough', 'puppy_whine', 'cutlery', 'cellar_drip', 'dawn_birds', 'wake_up']   # one take to a clip, as many clips as takes: side by side in one clip they came out thin or ran together. Codex listened to each and kept the good ones
+PAYOFFS = {   # the tip jar, the golden guest and the fireworks (Kevin, 2027-01-02). Money and prizes loud and punchy
+    'tip_clink': (5, .9, 'one brass coin tossed into a big glass jar that already holds some coins: a bright glass clink and a tiny rattle as it settles'),
+    'jar_rattle': (3, 1.2, 'a big glass jar brim full of brass coins given a little shake, rich heavy jingling against thick glass'),
+    'jar_smash': (3, 2.6, 'a hammer smashing a big thick glass jar full of coins: one hard punchy bright glass burst, then a loud rich cascade of hundreds of brass coins pouring over a wooden counter'),
+    'jar_set': (2, .9, 'an empty heavy glass jar set down on a wooden counter, a solid hollow glassy thunk'),
+    'coins_sweep': (3, 1.4, 'a big heap of brass coins swept together over a wooden counter by a hand, rich heavy rattling slide'),
+    'gold_knock': (2, 3.0, 'three slow deep stately knocks on a heavy wooden cabin door, each followed by a soft warm shimmer of tiny golden bells'),
+    'gold_enter': (1, 4.0, 'a warm magical swell of small golden bells and soft harp, rising gently and glittering away'),
+    'gold_pay': (2, 2.5, 'a fat leather purse full of gold coins dropped on a wooden table, one heavy thump and a loud rich burst of jingling coins'),
+    'rocket_plant': (3, .9, 'a thin wooden stick pushed firmly down into packed snow, a short crunchy squeak'),
+    'loop_fuse': (1, 8, 'a firework fuse burning, a steady lively close fizzing hiss with tiny crackles'),
+    'rocket_up': (4, 2.0, 'a firework rocket taking off from snow: a sudden fierce whoosh that climbs away into the sky and fades'),
+    'fw_boom': (5, 4.0, 'a big firework shell bursting high over a mountain valley at night, one deep round chest-thumping boom with a long soft echo rolling off the mountains'),
+    'fw_crackle': (4, 2.6, 'hundreds of tiny firework stars crackling and popping high in the night sky, a glittering shower that thins out to nothing'),
+}
 
-ALL = {**WOOD, **HEARTH, **SWEETS, **LIFE, **ARCADE, **WORLD, **FIRST_NIGHT, **SWEEP, **SNOW_GLASS, **HOUSE, **OUTDOORS, **REWARDS, **LOOPS, **SKI, **CELLAR, **TUNNEL, **CAR, **RANK, **ZIP, **KENNEL, **AMBIENT, **DAWN}
+WHOLE = ['stove_tick', 'mouse_wall', 'woodpecker', 'geese', 'plow_far', 'above_steps', 'library_cough', 'puppy_whine', 'cutlery', 'cellar_drip', 'dawn_birds', 'wake_up', 'jar_smash', 'gold_enter', 'gold_knock', 'fw_boom']   # one take to a clip, as many clips as takes: side by side in one clip they came out thin or ran together. Codex listened to each and kept the good ones
+
+ALL = {**WOOD, **HEARTH, **SWEETS, **LIFE, **ARCADE, **WORLD, **FIRST_NIGHT, **SWEEP, **SNOW_GLASS, **HOUSE, **OUTDOORS, **REWARDS, **LOOPS, **SKI, **CELLAR, **TUNNEL, **CAR, **RANK, **ZIP, **KENNEL, **AMBIENT, **DAWN, **PAYOFFS}
 NOTES = [523.25, 587.33, 659.26, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0, 2093.0]
 FIRST = .5   # seconds before the first take
 

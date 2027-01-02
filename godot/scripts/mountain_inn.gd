@@ -116,6 +116,10 @@ func _ready() -> void:
 		var mus: Node = load("res://tools/music_shots.gd").new()
 		mus.dir = args[args.find("--music-shots") + 1]
 		add_child(mus)
+	if "--payoff-shots" in args:   # tools/payoff_shots.gd: the tip jar, the golden guest, the fireworks
+		var pay: Node = load("res://tools/payoff_shots.gd").new()
+		pay.dir = args[args.find("--payoff-shots") + 1]
+		add_child(pay)
 	if "--fx-shots" in args:   # tools/fx_shots.gd: smoke, fire, sparks, steam and snow puffs
 		var fxs: Node = load("res://tools/fx_shots.gd").new()
 		fxs.dir = args[args.find("--fx-shots") + 1]

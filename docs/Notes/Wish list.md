@@ -60,7 +60,6 @@ Picked by Kevin from a list of ideas. The secret cellar is built: [[2026-12-31-s
 ## Big payoffs (Kevin, 2027-01-02)
 Picked by Kevin from a list of ideas. Each needs a short design first.
 
-- [ ] **A tip jar you smash:** tips drop into a big glass jar on the counter and it visibly fills. Once full, take a hammer to it: the glass bursts, coins pour across the counter and you scoop them up. The next jar is bigger
 - [ ] **The golden guest:** rarely, a knock sounds different and gold light shows under the door. A famous guest with one odd wish and a huge reward
 - [ ] **Coin-by-coin morning:** last night's money lands in stacks, one guest at a time, the sound rising in pitch, the biggest tipper last. Beat your record and the stack topples over
 - [ ] **Fireworks:** buy rockets in town, plant them in the snow and light the fuses. Guests run out to watch, and the colours light up the whole valley

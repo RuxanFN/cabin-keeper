@@ -83,6 +83,7 @@ func _ready() -> void:
 		add_child(load("res://scripts/cocoa.gd").new())   # kettle, cookies, quilt (port PR 8)
 		add_child(load("res://scripts/treats.gd").new())   # skillet, bread, toast, pie, coffee
 		add_child(load("res://scripts/cellar.gd").new())   # the bookcase and the secret cellar
+		add_child(load("res://scripts/tip_jar.gd").new())   # the tip jar on the counter
 	await LoadingScreen.step(0.45)
 	add_child(Cat.new())   # Biscuit and her kittens (port PR 11)
 	Boot.pump()

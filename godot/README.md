@@ -1607,6 +1607,13 @@ Models: `clay_ski.glb` (lift), `clay_ski_lodge.glb`, `clay_ski_yard.glb`, `clay_
 - **Clouds:** the noise is baked (`assets/cloud_noise.res`, `tools/bake_cloud_noise.gd`); they are drawn at a quarter of the size, in 20 steps.
 - **Models a script cuts up on import** (`import_blocks.gd`) are never copied between worktrees by `refresh_main.mjs`: whole ones once got into every folder, and the town drew all of its ground in every frame.
 
+### The tip jar (Kevin, 2027-01-02)
+- **`tip_jar.gd` (`TipJar`, a child of the inn, on the free end of the counter by the sink):** from the second night a guest you fed tosses change into it (`change(g)`, 3 to 7 coins, on top of the morning's tips). Full, E leans you in (`CloseView`), E swings the hammer, three E sweep the coins in, and the next jar (`JARS`) is set down. Design: `docs/superpowers/specs/2027-01-02-tip-jar-design.md`.
+- **Saved:** `g.tipJar` {n, size, due}. `due` is what lies on the counter: quit halfway and it is paid on loading, so no coin is ever lost or paid twice.
+- **The spill** is its own small sum (`_tumble`: fall, bounce, slide, lie on a heap), not physics bodies: up to 240 coins in one `MultiMesh`. `ROOM` is the bare counter; change it if the sink or the crock moves.
+- **Models:** `blender/build_payoffs.py -- payoffs` (jars, hammer, glass, coin, and the purse and rockets). **Sounds:** `PAYOFFS` in `tools/pad_sounds/sounds.py`. Until they are recorded, `Sfx.either(new, old)` plays the nearest recording there is; once they are in, nothing has to change.
+- **Check:** `-- --check --only tip_jar`. **Pictures:** `-- --inn --all-up --payoff-shots <dir> jar`.
+
 ### The secret cellar (Kevin, 2026-12-31)
 - **`cellar.gd` (`Cellar`, a child of the inn):** the bookcase, the trapdoor, the cellar under the cabin and the cider. Design: `docs/superpowers/specs/2026-12-31-secret-cellar-design.md`.
 - **The trapdoor** is the floor's own boards: `Cellar.cut` splits the shell's `Floor*` surfaces along `HOLE` when the inn is built (`inn.gd prepare`, after the colliders). The rest hangs under the shell as `Cabin_floor`, the leaf as `HatchHinge`, so Decorate still paints both. The colliders are never cut: the floor is solid for everyone, always. Keep `HOLE` and `X0..Z1` in the Blender script the same, and nothing standing on it.
