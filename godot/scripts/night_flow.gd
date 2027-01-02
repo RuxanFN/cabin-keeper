@@ -16,17 +16,15 @@ const BED_AT := Vector3(3.35, 0.5, 0.55)
 const DRIFT_AT := Vector3(2.0, 0.0, 3.45)
 const START_AT := Vector3(0.6, 0.0, 1.3)               ## where the keeper wakes each night
 const CINE_YARD := Vector3(2.6, 1.6, 11.2)
-const PORCH_FAR := Vector3(4.95, 1.75, 6.7)            ## the night: slowly in on the lit porch and the front door, from inside the snowman
-const PORCH_NEAR := Vector3(4.3, 1.5, 5.9)
-const PORCH_LOOK := Vector3(0.0, 2.1, 2.0)
-const STARS_AT := Vector3(2.3, 1.3, 9.9)               ## then the sky over the roof, tilting up as the stars wheel
+const STARS_AT := Vector3(2.3, 1.3, 9.9)               ## the night: the sky over the roof, tilting up as the stars wheel
 const CINE_HIGH := Vector3(4.0, 9.0, 19.0)             ## sunrise: from over the gate ...
 const CINE_OVER := Vector3(2.3, 8.0, 9.5)              ## ... bending over the gate's roof ...
 const CINE_DAWN := Vector3(2.0, 1.75, 9.3)             ## ... down to the whole front, clear of the mailbox, the trees and the string lights
-const CINE_PORCH := 3.5                                ## s on the porch
-const CINE_STARS := 5.5                                ## s under the stars
-const CINE_NIGHT := CINE_PORCH + CINE_STARS
-const CINE_DOWN := 6.0                                 ## s coming down
+const CINE_DARK := 0.4                                 ## s with your eyes shut
+const CINE_NIGHT := 2.6                                ## s under the stars
+const CINE_DOWN := 3.4                                 ## s coming down
+const CINE_REST := 0.6                                 ## s on the front before the ledger
+const BED_PACE := 1.5                                  ## getting into bed, this much quicker than BedClimb's own clock
 const CINE_FRONT := Vector3(0.3, 2.3, 1.5)             ## what it looks at there
 const H_END := 29.0                                    ## the hour the time-lapse ends on (5 AM: the next day starts there)
 const FADE_RATE := 1.7
@@ -435,6 +433,7 @@ func _open_lapse_update(dt: float) -> void:
 	if not o.cut:   # in the yard, looking back at the cabin and the sign
 		o.cut = true
 		_cam = Camera3D.new()
+		_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # moved every frame, as the arms are
 		_cam.fov = float(GameState.settings.get("fov", 68.0))
 		add_child(_cam)
 		_cam.make_current()
@@ -640,6 +639,7 @@ func end_night(to_bed: bool) -> void:
 	if player and player.seated:
 		player.stand(player.global_position)
 	_cam = Camera3D.new()
+	_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # moved every frame, as the arms are
 	_cam.fov = float(GameState.settings.get("fov", 68.0))
 	add_child(_cam)
 	_cam.global_transform = player.cam.global_transform if player else Transform3D.IDENTITY
@@ -701,12 +701,12 @@ func _look(target: Vector3) -> void:
 	_cam.look_at(inn.to_global(target), Vector3.UP)
 
 
-## Into bed (BedClimb) or a fade where you stand, then the porch and the stars over the roof as the night goes by (only from the bed), and the
+## Into bed (BedClimb) or a fade where you stand, then the stars over the roof as the night goes by (only from the bed), and the
 ## sunrise from over the trees, coming down to the front of the cabin. It stays there under the ledger.
 func _cine_update(dt: float) -> void:
 	var c := cine
 	if bed and c.cut < 1:
-		if not bed.step(dt, _cam):
+		if not bed.step(dt * BED_PACE, _cam):
 			return
 		_bed_done()   # your eyes are shut: the dark stays while the bed is put back
 		_fade.color.a = 1.0
@@ -714,7 +714,7 @@ func _cine_update(dt: float) -> void:
 		c.t = 0.0
 	c.t += dt
 	var t: float = c.t
-	var t0 := 0.7
+	var t0 := CINE_DARK
 	var t1: float = t0 + (CINE_NIGHT if c.bed else 0.0)
 	var n := GameState.n
 	if t < t0:
@@ -725,14 +725,9 @@ func _cine_update(dt: float) -> void:
 		NightClock.hold = lerpf(c.h0, maxf(c.h0, 27.0), _ease(k))
 		NightSky.cloud_hold = lerpf(c.cl0, minf(c.cl0, 0.12), _ease(k))   # the snow eases off towards morning
 		n.fire = lerpf(c.fire0, minf(c.fire0, 35.0), k)   # the windows sink to a low glow, still warm at dawn
-		var s := t - t0 - CINE_PORCH
-		if s < 0.0:
-			_cam.global_position = inn.to_global(PORCH_FAR.lerp(PORCH_NEAR, 1.0 + s / CINE_PORCH))
-			_look(PORCH_LOOK)
-		else:
-			_cam.global_position = inn.to_global(STARS_AT)
-			_look(Vector3(0.3, lerpf(5.0, 10.5, _ease(s / CINE_STARS)), 0.0))
-		_fade_to = 1.0 if s < 0.0 and s > -1.0 / FADE_RATE or t > t1 - 1.0 / FADE_RATE else 0.0
+		_cam.global_position = inn.to_global(STARS_AT)
+		_look(Vector3(0.3, lerpf(6.0, 10.0, k), 0.0))
+		_fade_to = 1.0 if t > t1 - 1.0 / FADE_RATE else 0.0
 		_night_sound(dt, k)
 		return
 	if c.cut < 2:
@@ -753,7 +748,7 @@ func _cine_update(dt: float) -> void:
 	_look(Vector3(0.3, 7.0, 0.0).lerp(CINE_FRONT, _ease(minf(1.0, u * 1.4))))   # the peaks and the sky first
 	_sunrise.light_energy = 3.5 * down
 	_dawn_sound(dt, u)
-	if not c.get("morning", false) and t > t1 + CINE_DOWN + 1.6:
+	if not c.get("morning", false) and t > t1 + CINE_DOWN + CINE_REST:
 		c.morning = true
 		_morning()
 
@@ -782,6 +777,7 @@ func _wake_up() -> void:
 	Film.cine = true
 	_hands_visible(false)
 	_cam = Camera3D.new()
+	_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # moved every frame, as the arms are
 	_cam.fov = player.cam.fov
 	add_child(_cam)
 	_cam.make_current()
@@ -832,7 +828,7 @@ func skip() -> void:
 	elif cine and not cine.get("morning", false):
 		_bed_done()
 		_fade.color.a = 1.0
-		cine.t = 0.7 + (CINE_NIGHT if cine.bed else 0.0) + CINE_DOWN + 1.0
+		cine.t = CINE_DARK + (CINE_NIGHT if cine.bed else 0.0) + CINE_DOWN
 
 
 ## 1.0 showMorning(): the tally, then the ledger (or the ending after the solstice).
@@ -905,7 +901,7 @@ func _day_lapse_update(dt: float) -> void:
 		_day_lapse = {}
 
 
-## `-- --inn --dawn-shots <existing dir>`: the porch by night, the stars, the sunrise and getting out of bed, a picture every half second, then quits.
+## `-- --inn --dawn-shots <existing dir>`: the stars, the sunrise and getting out of bed, a picture every half second, then quits.
 func _dawn_shots(dir: String) -> void:
 	await get_tree().create_timer(14.0).timeout   # the mountains have streamed in
 	GameState.n.fire = 70.0
