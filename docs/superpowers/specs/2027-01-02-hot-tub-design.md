@@ -22,7 +22,7 @@
 
 ## Guests
 - Up to two at a time, in plain view, shoulders above the water. They talk to each other and to you.
-- They go only when it is hot and all their wishes are met, as with the sauna. It raises their rating by half a star, as the sauna does. One guest uses one or the other in a night, not both.
+- They go when it is hot and all their wishes are met. In the game that is the moment a guest goes to sleep, so it is a soak before bed (found while building, 2027-01-02). It raises their rating by half a star, as the sauna does. One guest uses one or the other in a night, not both.
 - Loft guests stay in, as they do for the sauna.
 - **Clothes:** guests are one-piece models with their clothes painted on, so there is no swimwear. The water is milky with steam on it, and each has a towel round the shoulders, which hides it. Real swimwear would need a new model for every guest.
 

@@ -310,3 +310,4 @@ Checked with side-by-side renders against 1.0 (headless Edge on the 1.0 page, `t
 - [x] Fixed 2026-12-29. Only with `driver/threads/thread_model=2` (by hand in `godot/override.cfg`; no player's setting). `curtain_show.gd` `_idle` hides its window, and Godot 4.7.2 with a render thread of its own then ends the frame with
   that window still open ("Found open draw list at the end of the frame", then `FATAL: Index p_index = 4294967295 is out of bounds`): 3 of 3 starts, just after the splash, and the game drew the loading screen itself.
   `curtain.gd` now starts it with `--render-thread safe`: 0 of 3. The game itself keeps whatever is set. Its log is `user://logs/curtain.log`.
+- [ ] `--check --only cat` fails now and then (2027-01-02: 6 of 10 runs, most of them with three running at once; also with `main`'s own `cat.gd` or `player.gd`): "a sleeve ends in the picture", Cat/armL, 0.06 to 0.6 m from your eyes. Not looked into.

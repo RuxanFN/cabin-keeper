@@ -114,7 +114,6 @@ Picked by Kevin from a list of ideas. Each needs a short design first.
 ## Cabin upgrades to buy (Kevin, 2027-01-02)
 Picked by Kevin from a list of ideas. Prices are first guesses. Each needs a short design first, one pull request each, in this order.
 
-- [ ] **Guests in the hot tub:** the tub is built and you can soak in it. Left: guests walk out and soak too, and like the cabin more for it. Design: [[2027-01-02-hot-tub-design]]
 - [ ] **Hearth levels (70, 200, 450):** small stone hearth, wide fieldstone, then a grand one with a carved mantel. Today's "Bigger hearth" only adds firedogs; it becomes the first level, so old saves keep what they bought
 - [ ] **Stargazer's roof window (300, needs the loft):** glass in the roof over the loft bed. The guest up there falls asleep under the stars and tips more
 - [ ] **Glass greenhouse (350):** a warm, lit room in the snow where you grow herbs, berries and carrots for the kitchen

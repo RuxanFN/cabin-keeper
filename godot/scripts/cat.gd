@@ -233,9 +233,9 @@ func gpos(x) -> Vector3:
 	return get_parent().to_local(x.global_position)
 
 
-## Guests who are seated and awake (1.0: sitting or fed, not lying down).
+## Guests who are seated and awake (1.0: sitting or fed, not lying down), and not out at the porta-potty, the sauna or the hot tub.
 func seated_guests() -> Array:
-	return guests().filter(func(x): return x.state in ["sitting", "fed"] and not x.get("lying") and x.is_inside_tree())
+	return guests().filter(func(x): return x.state in ["sitting", "fed"] and not x.get("lying") and x.get("loo") == null and x.is_inside_tree())
 
 
 func any_knocking() -> bool:

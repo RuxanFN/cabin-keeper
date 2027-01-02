@@ -237,7 +237,7 @@ func step_prompt() -> String:
 ## You look at somebody in the water with you: E talks to them.
 func _at_guest() -> bool:
 	var cam: Camera3D = _player.cam
-	return TubGuests.inst.out_there().any(func(g): return TubGuests.soaking(g) and (-cam.global_basis.z).angle_to(g.head.global_position - cam.global_position) < 0.24)
+	return TubGuests.inst.out_there().any(func(g): return TubGuests.soaking(g) and (-cam.global_basis.z).angle_to(g.head.global_position + Vector3.UP * 0.16 - cam.global_position) < 0.30)
 
 
 func get_in(p: Node3D) -> void:

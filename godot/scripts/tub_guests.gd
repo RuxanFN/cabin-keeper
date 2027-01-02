@@ -11,8 +11,8 @@ const WAY := [Vector3(2.7, 0, 6.2), Vector3(6.4, 0, 6.2), Vector3(6.4, 0, 4.3), 
 const TO_TOWEL := [Vector3(4.5, 0, -5.6), Vector3(3.9, 0, -6.7), Vector3(3.0, 0, -7.05)]
 const TOWEL := Vector3(2.86, 0.60, -6.46)   ## on the stool
 const FOOT := Vector3(4.05, 0, -5.3)        ## before the steps
-const TOP := Vector3(3.24, 0, -5.3)         ## on the upper one
-const RIM := Vector3(3.0, 0, -5.3)
+const TOP := Vector3(3.24, 0, -5.2)         ## on the upper one, clear of the lantern
+const RIM := Vector3(3.0, 0, -5.2)
 const RIM_Y := 0.60                         ## the upper step's height
 const SIT_H := 0.40                         ## from it up to the rim
 const SEATS := [Vector3(1.42, 0, -5.55), Vector3(2.45, 0, -5.85)]
@@ -251,8 +251,8 @@ func _towel(g, L: Dictionary, dt: float, k: float) -> bool:
 func _neck(g) -> Transform3D:
 	var a: Vector3 = g.arms[0].position
 	var b: Vector3 = g.arms[1].position
-	var wide := absf(a.x - b.x) / 0.40
-	return Transform3D(Basis.from_scale(Vector3.ONE * wide), (a + b) / 2.0 + Vector3(0, 0.05, 0))
+	var wide := absf(a.x - b.x) / 0.40 * 1.12
+	return Transform3D(Basis.from_scale(Vector3.ONE * wide), (a + b) / 2.0 + Vector3(0, 0.115, 0.015))
 
 
 ## Breathing, talking and looking about, as in a chair (guest.gd tick).

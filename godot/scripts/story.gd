@@ -622,7 +622,7 @@ func record_end() -> void:
 # ---------------------------------------------------------------- remarks, chats and arguments between guests
 
 func _awake(g: Guest) -> bool:
-	return g.state == "sitting" or g.state == "fed"
+	return g.state == "sitting" or g.state == "fed" and not (g.loo != null and g.loo.has("tub"))   # those have their own things to say (tub_guests.gd)
 
 
 func _speaking(g: Guest) -> bool:
