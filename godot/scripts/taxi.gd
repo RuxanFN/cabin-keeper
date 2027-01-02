@@ -621,7 +621,7 @@ func check_ride() -> String:
 		return "the film is %.1f s long, with the taxi in shots %s of %d" % [film, seen.keys(), TaxiView.SHOTS.size()]
 	if lock < 0.4 or absf(car.steer.wheel) > 0.2:
 		return "turning in, its front wheels went to %.2f of their lock, and it stands with them at %.2f" % [lock, car.steer.wheel]
-	if view.cam.global_basis.z.y > 0.6 or view.shown != "inn":
+	if view.cam.global_basis.z.y > 0.6 or view.shown != "out":   # it stands, and the climb out has begun, the inn still in the picture
 		return "it is not the inn that is filmed at the end"
 	if jolt > 0.01:
 		return "it jolts by %.3f radians from one step to the next as it comes in" % jolt

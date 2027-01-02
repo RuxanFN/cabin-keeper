@@ -36,7 +36,7 @@ const SHOTS := [
 	{"s": 206.0, "secs": 3.4, "eye": [Vector3(83, 16, 23), Vector3(77, 18, 18)], "look": [Vector3(75, 2, -17), Vector3(68, 2, -13)], "fov": 36.0},   # the square from above
 	{"s": 219.0, "secs": 2.8, "eye": [Vector3(73.4, 1.7, -13.2), Vector3(73.4, 1.8, -14.4)], "look": [Vector3(84, 3.2, -9.5), Vector3(84, 3.2, -12.5)], "fov": 60.0},   # the inn
 	{"s": 240.0, "secs": 3.2, "eye": [Vector3(57.5, 1.7, -22.6), Vector3(56.8, 1.9, -22.2)], "look": [Vector3(71, 3.6, -31), Vector3(62, 4, -33)], "fov": 55.0},   # the town hall
-	{"s": 294.0, "secs": 2.8, "eye": [Vector3(36.6, 4.1, -13.5), Vector3(35.4, 3.9, -12.5)], "look": [Vector3(37, 1, -3.5), Vector3(24, 1, -3)], "fov": 42.0},
+	{"s": 294.0, "secs": 2.1, "eye": [Vector3(36.6, 4.1, -13.5), Vector3(35.4, 3.9, -12.5)], "look": [Vector3(37, 1, -3.5), Vector3(24, 1, -3)], "fov": 42.0},
 	{"s": 306.0, "secs": 3.4, "eye": [Vector3(-8, 1, 1.3), Vector3(-8.6, 1.2, 1.4)], "look": [Vector3(20, 1.5, -1.8), Vector3(6, 1.2, -1.6)], "fov": 38.0},
 ]
 const OPEN := 0.5              ## s out of the dark at the inn
