@@ -29,6 +29,8 @@ var _was := "lap"             ## where it was at the start of this step, ...
 var _to := "lap"              ## ... and where it is going
 var _arm := {}                ## place -> Vector2(roll, lift) of reach_held
 var _now := Vector2.ZERO      ## the arm's roll and lift, as they are: they follow the thing from frame to frame
+var _goal := Vector2.ZERO     ## ... and where they are easing to
+var _last := []               ## that arm's two joints, last frame
 var _todo := []               ## places whose arm is still to be worked out
 var _from := []               ## the arms as this began
 var _in := 0.0                ## 0 .. 1: they have come from there
@@ -86,11 +88,12 @@ func _init(guest: Guest, model: Node3D, is_mug: bool) -> void:
 		for i in BITES:
 			_plan.append_array([["raise", randf_range(0.55, 0.75), "near"], ["in", 0.22, "lips"], ["close", 0.1, "lips"], ["tug", 0.17, "near"], ["lower", randf_range(0.55, 0.7), "low"],
 				["chew", randf_range(0.8, 1.5), "low"], ["swallow", 0.4, "low"]])
-		_plan.append_array([["brush", 1.5, "low"], ["rest", 0.8, "low"]])
+		_plan.append_array([["brush", 2.0, "low"], ["rest", 0.8, "low"]])
 		_todo = ["look", "low", "lips"]
 	_lean = randf_range(-0.1, 0.1)
 	_fit("lap")
 	_now = _arm["lap"]
+	_goal = _now
 	_from = g._arm_pose()
 	_next()
 	_draw(_at("lap"))
@@ -313,6 +316,17 @@ func _hold(dt: float) -> void:
 			x.origin += _fwd() * 0.035 * sin(k * PI)
 	elif step_ == "blow" or step_ in ["enjoy", "look", "chew"]:   # never quite still
 		x.origin += _up() * 0.004 * sin(_clock * 1.7) + _side() * 0.003 * sin(_clock * 1.1)
+	if step_ == "brush":   # strokes down the front of the coat, out over the knees
+		var s := t / long * 2.0
+		var u := fmod(s, 1.0)
+		var w := smoothstep(0.0, 1.0, u / 0.6) if u < 0.6 else smoothstep(1.0, 0.0, (u - 0.6) / 0.4)   # down, and back up for the next
+		var on := _e(t / 0.45) * (1.0 - _e((t - long + 0.45) / 0.45))
+		var away := 1.0 - 0.5 * absf(cos(u * PI))
+		var from := x * _grip()
+		x.origin += from.lerp(_front(_up() * -0.02 * w + _side() * lerpf(-0.04, 0.10, w), 0.05 + 0.03 * away) + _up() * lerpf(0.06, -0.10, w), on) - from
+	var sh := (g.arms[1] as Node3D).global_position   # short arms do not get down to the lap: it is held out to them
+	var far := x * _grip() - sh
+	x.origin += far.limit_length(g._hand_at(0.0, _palm(), (g.elbows[1] as Node3D).position).length() * g.scale.y * 0.93) - far
 	var a := _follow(x, dt)
 	var grip := x * _grip()
 	var out := 0.0   # 1: the hand is not on it
@@ -320,13 +334,8 @@ func _hold(dt: float) -> void:
 		out = 1.0 - _e(t / long)
 	elif step_ == "rest":
 		out = _e(t / long)
-	if step_ == "brush":   # strokes down the front of the coat, out over the knees
-		var s := t / long * 3.0
-		var w := 0.5 - 0.5 * cos(minf(fmod(s, 1.0) * 1.4, 1.0) * PI) if s < 3.0 else 1.0
-		var on := _e(t / 0.25) * (1.0 - _e((t - long + 0.25) / 0.25))
-		var away := 1.0 - 0.5 * absf(cos(fmod(s, 1.0) * PI))
-		grip = grip.lerp(_front(_up() * -0.02 * w + _side() * lerpf(-0.04, 0.10, w), 0.05 + 0.03 * away) + _up() * lerpf(0.06, -0.10, w), on)
 	g.reach_held(1, grip, _palm(), a.x, a.y)
+	_last = [(g.arms[1] as Node3D).quaternion, (g.elbows[1] as Node3D).quaternion]
 	if out > 0.0:
 		var held := g._arm_pose()
 		g.elbow_side = 0.45
@@ -436,8 +445,10 @@ func _lap(half: float) -> Vector3:
 	var th := g._on_thigh(1) - _up() * hr * 0.75
 	var l := (g.torso as Node3D).to_local(th + _up() * 0.05)
 	var belly := (g.torso as Node3D).to_global(Vector3(0, l.y, g.skin.clear(Vector3(0, l.y, 0)).z - hr * 0.75))
-	var mid := g.global_position + _up() * (th - g.global_position).dot(_up()) + _side() * 0.03
-	return mid + _fwd() * maxf((th - g.global_position).dot(_fwd()), (belly - g.global_position).dot(_fwd()) + half + 0.01)
+	var out := (belly - g.global_position).dot(_fwd()) + half + 0.01
+	var fat := clampf((out - (th - g.global_position).dot(_fwd())) * 0.7, 0.0, 0.1)   # round a big belly, not through it
+	var mid := g.global_position + _up() * (th - g.global_position).dot(_up()) + _side() * (0.03 + fat)
+	return mid + _fwd() * maxf((th - g.global_position).dot(_fwd()), out)
 
 
 # ---------------------------------------------------------------- the mug
@@ -629,21 +640,29 @@ func _fit(place: String) -> void:
 
 ## The arm with the thing on its way, from where it was a frame ago: blending the two ends' arms tipped the hand over in the middle.
 func _follow(x: Transform3D, dt: float) -> Vector2:
-	if _was == _to:
-		return _now
 	var to: Variant = _arm.get(_to)
 	var s := Vector2(4.5, 3.0) * minf(dt, 0.033)
-	for r in 2:
-		var mid := _now
-		var best := _cost(x, mid, to)
+	for r in 2 if _was != _to or step_ == "brush" else 0:
+		var mid := _goal
+		var best := _cost(x, mid, to) + _snap(dt)
 		for d: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
 			var p := mid + d * s
 			p.y = clampf(p.y, -0.1, 1.3)
-			var c := _cost(x, p, to)
+			var c := _cost(x, p, to) + _snap(dt)
 			if c < best:
 				best = c
-				_now = p
+				_goal = p
+		s *= 0.4
+	_now = _now.lerp(_goal, 1.0 - exp(-dt * 14.0))
 	return _now
+
+
+## How much faster than 6 rad/s the arm got here since the last frame: some ways there spin the shoulder round.
+func _snap(dt: float) -> float:
+	if _last.is_empty():
+		return 0.0
+	var most := maxf(_last[0].angle_to((g.arms[1] as Node3D).quaternion), _last[1].angle_to((g.elbows[1] as Node3D).quaternion))
+	return maxf(0.0, most - 6.0 * dt) * 12.0
 
 
 func _search(place: String) -> Array:
@@ -688,7 +707,7 @@ func _cost(x: Transform3D, p: Vector2, near: Variant) -> float:
 	if h.y > -0.06 and absf(h.x) < 0.17:   # in the cheek
 		c += maxf(0.0, (g.mouth_off.z - h.x * h.x * 3.0) + hr * 0.5 - h.z) * 14.0
 	var t_ := g.torso as Node3D
-	c += g.skin.sink(t_.to_local(e.global_position), 0.05) * 8.0 + g.skin.sink(t_.to_local(e.global_position.lerp(hand, 0.5)), 0.05) * 8.0
+	c += g.skin.sink(t_.to_local(e.global_position), 0.05) * 8.0 + g.skin.sink(t_.to_local(e.global_position.lerp(hand, 0.5)), 0.05) * 24.0 + g.skin.sink(t_.to_local(hand), hr * 0.6) * 24.0
 	c += maxf(0.0, (e.global_position - (g.arms[1] as Node3D).global_position).dot(_up()) + 0.04) * 6.0
 	if near != null:
 		c += absf(p.x - (near as Vector2).x) * 0.06

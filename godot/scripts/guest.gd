@@ -767,7 +767,10 @@ func reach_held(i: int, target: Vector3, h: Vector3, roll: float, lift: float) -
 	var p := E0.y * h.y + E0.z * h.z   # |E0 + Rx(b) h| = |T|, solved for the bend b
 	var q := E0.z * h.y - E0.y * h.z
 	var c0 := (T.length_squared() - E0.length_squared() - h.length_squared()) * 0.5 - E0.x * h.x
-	var b := clampf(atan2(q, p) - acos(clampf(c0 / Vector2(p, q).length(), -1.0, 1.0)), -BEND, 0.0)
+	var far := c0 / Vector2(p, q).length()
+	if far > 0.88:   # never quite straight: there the elbow would snap. The hand stops up to a centimetre short
+		far = 0.88 + 0.1 * (1.0 - exp((0.88 - far) / 0.1))
+	var b := clampf(atan2(q, p) - acos(maxf(far, -1.0)), -BEND, 0.0)
 	elbow.rotation = Vector3(b, -roll * side, 0)
 	var ax := T.normalized()
 	var turn := Basis(Quaternion((E0 + Basis(Vector3.RIGHT, b) * h).normalized(), ax))
@@ -859,11 +862,10 @@ func _on_thigh(i: int) -> Vector3:
 	var up := global_basis.y.normalized() * (0.05 + hr * 0.8) + global_basis.z.normalized() * lap_fwd
 	var hip := (legs[j] as Node3D).global_position
 	var knee := (knees[j] as Node3D).global_position
-	var p := hip
-	for k in [0.75, 0.6, 0.45, 0.3]:
-		p = hip.lerp(knee, k) + up
-		if p.distance_to(sh) < far:
-			break
+	var along := knee - hip   # as far along as the arm reaches, without steps: the hand hopped from one to the next as they leaned
+	var m := (hip + up - sh).dot(along) / along.length_squared()
+	var k := -m + sqrt(maxf(0.0, m * m - ((hip + up - sh).length_squared() - far * far) / along.length_squared()))
+	var p := hip + along * clampf(k, 0.3, 0.75) + up
 	return sh + (p - sh).limit_length(far * 1.04)   # arms too short to reach it: the hand rests a little higher, or the arm locked straight
 
 
