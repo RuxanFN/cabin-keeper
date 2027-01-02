@@ -74,6 +74,7 @@ Christian played `play/jan1` (the merged test build). Split over twelve chats in
 
 ### D2 nights 4 and 5
 - [ ] Guests have their own animation for drinking cocoa and their own for eating a cookie (Christian, 2027-01-01: cocoa in two hands looks like drinking soup, "looks trash"). Nothing reused from the soup or from each other
+- [ ] Cookies are really bitten (Christian, 2027-01-01: "actually takes bites out of it instead of it shrinking", "make it like GTA 6"): a piece is missing after each bite, with tooth marks and crumbs, and the cookie never gets smaller as a whole
 - [ ] Lighting candles in the power cut with something in your hands gives you three arms: put it down first, take it up again after
 - [ ] Candles to light are highlighted, no marker over them
 - [ ] Wren (night 4) holds the light properly only in the cutscene: also standing and walking
