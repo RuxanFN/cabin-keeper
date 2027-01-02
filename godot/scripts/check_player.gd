@@ -439,7 +439,7 @@ func _check_pixel_hud(hud: Node) -> String:
 	var keep_hud = GameState.settings.get("hud", 1.0)
 	if not hud._board.get_parent() is CanvasGroup:
 		return "nothing gives the HUD its dark edge"
-	for at in [[0, 1.0], [1, 1.0], [2, 1.0], [0, 1.5], [0, 2.0], [0, 0.5]]:   # text size, HUD size
+	for at in [[0, 1.0], [1, 1.0], [2, 1.0], [0, 1.5], [0, 2.0], [0, 0.5], [0, 0.75], [2, 0.75]]:   # text size, HUD size
 		var t: int = at[0]
 		GameState.settings["text"] = t
 		GameState.settings["hud"] = at[1]
