@@ -330,6 +330,7 @@ func seated() -> void:
 	_set_lights(CarParts.want_lights())
 	trip.on_get_in()
 	thermos.on_get_in()
+	DriveMap.errand(self)
 
 
 func get_out() -> void:

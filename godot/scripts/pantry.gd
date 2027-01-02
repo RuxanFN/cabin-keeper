@@ -55,13 +55,16 @@ static func to_buy() -> Array:
 	return out
 
 
-## The first night is over: the rest of Ada's shelves are filled too.
+## Time to go to the grocery: a dish you know cannot be made for want of something Walt sells, and on the first night Ada's list.
+static func due() -> bool:
+	if WakeState.on():
+		return not WakeState.did("bought")
+	return Recipes.unlocked_recipes().any(func(d): return missing(d).any(func(k): return k != "fish"))
+
+
+## The first night is over: flour and cocoa stand there too. What else is on the shelves is what was bought.
 static func open_all() -> void:
-	if GameState.g.get("shelves") == null:
-		return
 	GameState.g.shelves = null
-	for k in FULL:
-		GameState.g.pantry[k] = maxi(of(k), FULL[k])
 
 
 ## A save from before it was counted: `stock` baskets of food.

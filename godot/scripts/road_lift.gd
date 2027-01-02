@@ -221,6 +221,8 @@ static func pick_up(car_: VehicleBody3D) -> bool:
 	if l.state == "wait" and l._near(car_):
 		l.car = car_
 		l._go("board")
+		if (GameState.g.route as Dictionary).is_empty():
+			DriveMap.route_to("Bakery")   # in the middle of Maplewood
 		return true
 	return false
 

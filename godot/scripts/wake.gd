@@ -105,7 +105,7 @@ func begin() -> void:
 	var g := GameState.g
 	_build_broom()   # every night: there is always another wet boot
 	if not GameState.tut_active():
-		Pantry.open_all()   # stocked as always, however that night ended
+		Pantry.open_all()   # flour and cocoa are there from now on, however that night ended
 	if not GameState.tut_active() or g.tutReplay:
 		return
 	if not g.wake.get("begun", false):
