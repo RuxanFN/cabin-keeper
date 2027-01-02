@@ -108,6 +108,8 @@ func _phone(gs: Guests, nf: NightFlow, player: Node3D, inn: Node3D) -> String:
 
 func _phone_run(gs: Guests, nf: NightFlow, player: Node3D, inn: Node3D, sp: StoryPhone, slip: Slip) -> String:
 	for night in [5, 6]:   # rung and not answered, then the evening after
+		GameState.n.open = false
+		await _until(func(): return false, 0.2)   # a day in between
 		await _open(nf, night)
 		player.global_position = inn.to_global(Vector3(0.9, 0.1, 1.9))
 		if gs.guests.any(func(g): return g.data.key == "detective"):
@@ -407,7 +409,7 @@ func _dark(gs: Guests, nf: NightFlow, sn: StoryNights, player: Node3D, inn: Node
 	sn.take_lamp()
 	if not await _until(func(): return GameState.n.get("lantern", false), 20.0):
 		return "the lantern was not taken"
-	if StoryNights.WREN_AT.distance_to(StoryNights.TRAIL[0]) < 22.0 or absf(StoryNights.WREN_AT.x - DriveLane.cx(StoryNights.WREN_AT.z)) > DriveLane.DW / 2.0:
+	if StoryNights.WREN_AT.distance_to(StoryNights.TRAIL[0]) < 20.0 or absf(StoryNights.WREN_AT.x - DriveLane.cx(StoryNights.WREN_AT.z)) > DriveLane.DW / 2.0:
 		return "Wren is not far down the road (%s)" % StoryNights.WREN_AT
 	await _until(func(): return false, 2.0)
 	if _lantern(sn) != "":

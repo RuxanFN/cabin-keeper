@@ -552,7 +552,7 @@ func _update_wish() -> bool:
 			return false
 		wish = {"g": found, "k": kind, "i": 0, "steps": ws}
 	var w = wish
-	if w.g.state == "asleep" or not w.g.needs.has(w.k) or w.g.needs[w.k].failed:
+	if not is_instance_valid(w.g) or w.g.state == "asleep" or not w.g.needs.has(w.k) or w.g.needs[w.k].failed:
 		_finish_wish(false)
 		return false
 	while w.i < w.steps.size() and w.steps[w.i].done.call():   # one after another: a mug set down again is not un-poured

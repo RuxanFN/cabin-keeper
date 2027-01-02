@@ -981,8 +981,9 @@ func _bench_film() -> void:
 const SNACKS := [["chef", "choc", 0, -0.55], ["girl", "sugar", 1, 0.5], ["santa", "snick", 2, 0.45], ["granddaughter", "ginger", 3, -0.5],
 	["countrygirl", "cocoa", 1, 0.5], ["santa", "cocoa", 0, -0.55], ["theo", "coffee", 2, 0.2], ["chef", "cider", 3, 0.9]]
 
-## A cookie of every kind and the drinks, close up, by several bodies in several seats (guest_snack.gd). `--snacks 0,3`: only those.
+## A cookie of every kind and the drinks, close up, by several bodies in several seats (guest_snack.gd). `--snacks 0,3`: only those; `--near`: the hand up close.
 func _snack_film() -> void:
+	_every = 0.032
 	var args := OS.get_cmdline_user_args()
 	var a := await _night(7)
 	var gs: Guests = a[1]
@@ -990,7 +991,7 @@ func _snack_film() -> void:
 	for l in get_tree().root.find_children("*", "CanvasLayer", true, false):
 		l.visible = false
 	var cam := Camera3D.new()
-	cam.fov = 38
+	cam.fov = 44
 	inn.add_child(cam)
 	var pick: Array = Array(args[args.find("--snacks") + 1].split(",")) if "--snacks" in args else []
 	for i in SNACKS.size():
@@ -1013,7 +1014,7 @@ func _snack_film() -> void:
 		var face: Vector3 = inn.to_local((g.head as Node3D).to_global(g.mouth_off))
 		var b := Basis(Vector3.UP, g.rotation.y)
 		cam.position = face + b * Vector3(s[3], 0.02, 0.95)
-		cam.look_at(inn.to_global(face + Vector3(0, -0.16, 0)))
+		cam.look_at(inn.to_global(face + Vector3(0, -0.20, 0)))
 		cam.make_current()
 		await wait(0.3)
 		_n = 0
@@ -1029,8 +1030,13 @@ func _snack_film() -> void:
 			if g.having.step_ != was:
 				was = g.having.step_
 				print("SNACK %d %s frame %d %s" % [i, s[0], _n, was])
+			if "--near" in args:   # the hand from the side of its palm
+				var at: Vector3 = inn.to_local((g.elbows[1] as Node3D).to_global(g.hand_offs[1]))
+				cam.position = at + b * Vector3(-0.34 * g.hand_side, 0.24, 0.30)
+				cam.look_at(inn.to_global(at + Vector3(0, 0.04, 0)))
 			await get_tree().process_frame
 		await wait(1.0)
 		_rec = ""
 		gs.clear_guests()
+	player.cam.make_current()
 	cam.queue_free()

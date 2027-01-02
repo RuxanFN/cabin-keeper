@@ -11,8 +11,8 @@ enum Dark { NO, OUT, WINDOW, LOST, HOME, DONE }
 
 const SILL := Vector3(-2.27, 1.01, 2.87)          ## where Biscuit sits, on the sill of the front window
 const LAMP_AT := Vector3(1.48, 0.0, 2.72)        ## Ada's lantern, on the floor by the door
-const WREN_AT := Vector3(-4.9, 0.0, 35.5)        ## far down the snowy road, at its edge (the cars have the middle), on the line Biscuit's scene looks along
-const TRAIL := [Vector3(2.46, 0, 12.2), Vector3(2.3, 0, 17.0), Vector3(1.6, 0, 22.0), Vector3(0.3, 0, 26.0), Vector3(-1.7, 0, 30.0), Vector3(-3.6, 0, 33.4), WREN_AT]
+const WREN_AT := Vector3(-2.75, 0.0, 32.0)       ## far down the snowy road, at its edge (the cars have the middle), on the line Biscuit's scene looks along
+const TRAIL := [Vector3(2.46, 0, 12.2), Vector3(2.3, 0, 17.0), Vector3(1.6, 0, 22.0), Vector3(0.3, 0, 26.0), Vector3(-1.3, 0, 29.4), WREN_AT]
 const DOOR := [Vector3(2.4, 0, 10.4), Vector3(2.32, 0, 6.3), Vector3(2.0, 0, 4.35)]
 const CANDLES := [Vector3(-2.6, 0.8, 1.75), Vector3(-1.95, 1.01, 2.84), Vector3(0.95, 1.6, -2.36)]   ## the table (its own candle), the sill, the mantel
 const WARM := 55.0        ## the fire is up again
@@ -520,9 +520,9 @@ func _run_scene(dt: float) -> void:
 		flow._fade_to = 0.0
 	var k := clampf((_scene - FADE) / (SCENE - FADE), 0.0, 1.0)
 	var e := smoothstep(0.0, 1.0, k)
-	_cam.position = Vector3(-2.2, 1.56, 0.9).lerp(Vector3(-2.47, 1.44, 1.9), e)   # so high that the crossbar passes over Wren, not across
+	_cam.position = Vector3(-2.0, 1.43, 0.9).lerp(Vector3(-2.02, 1.43, 1.9), e)   # the light always between the candle and Biscuit, under the crossbar, and no pine before it
 	_cam.fov = lerpf(50.0, 28.0, e)
-	_cam.look_at(to_global(Vector3(-2.3, 1.24, 2.9).lerp(Vector3(-2.62, 1.38, 4.0), e)))
+	_cam.look_at(to_global(Vector3(-2.1, 1.24, 2.9).lerp(Vector3(-2.17, 1.35, 4.0), e)))
 	if cat:   # out at the light, then round to you
 		cat.look_to = WREN_AT + Vector3(0, 0.8, 0) if _scene < 5.9 else _cam.position
 	for c in [[1.0, "meow"], [2.7, "meow"], [4.6, "long"], [6.8, "mrrp"]]:
