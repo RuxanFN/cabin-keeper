@@ -1,24 +1,23 @@
 class_name Kennel
 extends RoadPeople
-## The husky kennel by the fair's road (Kevin, 2027-01-01; docs/superpowers/specs/2027-01-01-husky-kennel-design.md). Solveig Dahl's four dogs live
+## The husky kennel by the fair's road (Kevin, 2027-01-01; docs/superpowers/specs/2027-01-01-husky-kennel-design.md). Solveig Dahl's three dogs live
 ## here. Take a parcel off the rack, and the team runs to the sled: E drives it over the bridge to one of three far cabins and home (dog_sled.gd). Each
-## parcel goes out once a day and pays coins. More parcels open the longer trails. Stroke Aila and run with her, and some nights she comes by the cabin (husky_visit.gd).
-## `g.husky`: {parcels, bond, pet (day), out: {day, done: [k]}}. Models: clay_kennel.glb, clay_dogsled.glb (build_clay_kennel.py). Check: check_kennel.gd.
+## parcel goes out once a day and pays coins. More parcels open the longer trails.
+## `g.husky`: {parcels, day, done: [k]}. Models: clay_kennel.glb, clay_dogsled.glb (build_clay_kennel.py). Check: check_kennel.gd.
 ## In the road zone's space, which is the world's. RoadPeople gives Solveig her body, her poses and her talk.
 
 const LIB := preload("res://assets/models/clay_kennel.glb")
 const HOMES := ["rose", "teal", "gold"]   ## of road_models.gd WAY: Rose Cottage, Blue Gable, Lantern Farm
-const TEAM := [["Aila", "huskygrey"], ["Bandit", "huskyblack"], ["Ginger", "huskyred"], ["Willow", "huskywhite"]]
+const TEAM := [["Bandit", "huskyblack"], ["Ginger", "huskyred"], ["Willow", "huskywhite"]]
 const NEAR_M := 95.0         ## m: Solveig and the dogs are about when the keeper is this near
 const HOUSE := Vector2(177.5, 420.2)
 const DECK := 0.105          ## build_clay_kennel.py: its boards over the house's ground
 const RACK := Vector2(186.4, 424.6)
 const BOARD := Vector2(168.3, 425.0)
 const MUSHER := Vector2(184.6, 425.0)
-const FRIEND := 6            ## of bond: from here on Aila visits
 const SPOTS := [Vector2(183.2, 428.6), Vector2(180.6, 430.4), Vector2(177.4, 428.2), Vector2(174.2, 430.6), Vector2(172.2, 427.4), Vector2(184.8, 432.0), Vector2(178.0, 433.0), Vector2(179.8, 426.2)]
 const TALK := [
-	"Aila leads. She'd run to the sea if I let her. Take a parcel and she'll be at the sled before you are.",
+	"Willow leads. She'd run to the sea if I let her. Take a parcel and she'll be at the sled before you are.",
 	"Keep them on the packed snow. The deep stuff beside it wears them out.",
 	"Folk out on the snowfield can't get a truck through. So the dogs bring the post.",
 	"Bandit steals mittens. If yours go missing, look under the deck.",
@@ -40,7 +39,7 @@ var _t := 0.0
 
 
 static func book() -> Dictionary:
-	var h: Dictionary = GameState.g.get_or_add("husky", {"parcels": 0, "bond": 0, "pet": -1, "day": -1, "done": []})
+	var h: Dictionary = GameState.g.get_or_add("husky", {"parcels": 0, "day": -1, "done": []})
 	if int(h.day) != today():
 		h.day = today()
 		h.done = []
@@ -269,7 +268,7 @@ func open() -> void:
 		_use(_places[k].origin + Vector3(0, 0.12, 0), 2.4, 0.22, _parcel_says.bind(k), take.bind(k))
 	_use(on(MUSHER) + Vector3(0, 1.25, 0), 2.3, 0.45, func(): return "" if _folk.rig.is_empty() else "E: talk to Solveig", _talk)
 	_use(on(BOARD) + Vector3(0, 1.3, 0), 3.0, 0.9, _board_says, func(): pass)
-	for i in 4:
+	for i in TEAM.size():
 		var d := Husky.new(TEAM[i][1])
 		d.name = TEAM[i][0]
 		add_child(d)
@@ -349,11 +348,7 @@ func hitched() -> bool:
 
 func _talk() -> void:
 	var say: String = TALK[_folk.i % TALK.size()]
-	if int(book().bond) >= FRIEND and not GameState.g.husky.get("told", false):
-		GameState.g.husky["told"] = true
-		say = "Aila likes you. She slips out some nights, and I think I know whose fire she's after."
-	else:
-		_folk.i += 1
+	_folk.i += 1
 	_say("Solveig Dahl", "Runs the husky kennel", say)
 
 
@@ -368,25 +363,6 @@ func stroke(i: int) -> void:
 	minds[i].t = 7.0
 	minds[i]["joy"] = 4.0
 	Sfx.play("husky_bark", d.global_position, 0.7)
-	if i == 0:
-		pet_aila()
-
-
-## Once a day it brings her closer.
-static func pet_aila() -> void:
-	var h := book()
-	if int(h.get("pet", -1)) != today():
-		h.pet = today()
-		befriend(1)
-
-
-static func befriend(n: int) -> void:
-	var h := book()
-	var was := int(h.bond)
-	h.bond = was + n
-	if was < FRIEND and h.bond >= FRIEND:
-		GameState.get_tree().call_group("hud", "note", "Aila is fond of you. Some nights she'll come by the cabin.")
-	GameState.save_game()
 
 
 # ---------------------------------------------------------------- every frame
@@ -410,7 +386,7 @@ func _process(dt: float) -> void:
 		_solveig(dt, p.global_position)
 	elif not _folk.rig.is_empty():
 		_folk.rig.root.visible = false
-	for i in 4:
+	for i in dogs.size():
 		dogs[i].visible = near or sled.riding
 		if dogs[i].visible and minds[i].do != "run":
 			_live(i, dt, p.global_position)
@@ -418,7 +394,7 @@ func _process(dt: float) -> void:
 		_bark -= dt
 		if _bark < 0.0:
 			_bark = randf_range(9.0, 22.0)
-			Sfx.play("husky_bark" if randf() < 0.8 else "husky_howl", dogs[randi() % 4].global_position, 0.5)
+			Sfx.play("husky_bark" if randf() < 0.8 else "husky_howl", dogs.pick_random().global_position, 0.5)
 
 
 func _solveig(dt: float, at: Vector3) -> void:
@@ -467,7 +443,7 @@ func _live(i: int, dt: float, keeper: Vector3) -> void:
 		d.rest("pull", dt, Vector3.INF, 1.0)
 	else:
 		if m.t < 0.0 and m.joy <= 0.0:
-			if close and m.do != "sleep" and i != 1:   # a visitor is more interesting
+			if close and m.do != "sleep" and i != 0:   # a visitor is more interesting
 				m.do = "sit"
 				m.t = randf_range(4.0, 8.0)
 			else:
@@ -503,7 +479,7 @@ func stand(d: Husky, at: Vector2, yaw: float, dt: float) -> void:
 ## The run is over: the harness comes off and the yard is theirs again.
 func back() -> void:
 	loaded = -1
-	for i in 4:
+	for i in dogs.size():
 		minds[i].merge({"at": Vector2(dogs[i].position.x, dogs[i].position.z), "yaw": dogs[i].rotation.y, "do": "walk", "to": SPOTS[i * 2], "v": 0.0}, true)
 		dogs[i].harness.visible = false
 	for k in 3:

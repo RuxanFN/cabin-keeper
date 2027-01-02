@@ -75,7 +75,6 @@ func _ready() -> void:
 	$Inn.add_child(StoryNights.new($Inn))   # baking night and the power cut
 	$Inn.add_child(StormLost.new($Inn))   # a blizzard's lost traveler
 	$Inn.add_child(LostCat.new($Inn))   # night 7, and the old shed in the woods
-	$Inn.add_child(HuskyVisit.new())   # some nights the kennel's Aila comes by
 	$Inn.add_child(Wake.new($Inn))   # the first night's cold, dusty inn
 	add_child(Tutorial.new($Inn))   # the tutorial card, marker, lessons and wish walk-throughs (port PR 20)
 	await LoadingScreen.step(0.69)

@@ -42,23 +42,13 @@ func _go() -> void:
 	p.global_position = ken.on(Vector2(183, 431), 0.2)
 	await get_tree().create_timer(3.0).timeout
 	var h := ken.on(Kennel.HOUSE)
-	if "visit" in args:
-		var d := get_tree().get_first_node_in_group("husky_visit") as HuskyVisit
-		GameState.g["husky"]["bond"] = 20
-		p.global_position = d.global_transform * Vector3(0.6, 0.1, 0.0)
-		await get_tree().create_timer(1.0).timeout
-		d.come()
-		for s: Vector3 in [Vector3(-1.0, 1.3, -1.6), Vector3(0.9, 0.9, 0.9)]:
-			await _from("v%d" % int(s.x > 0), d.dog.global_position + s, d.dog.global_position + Vector3.UP * 0.25, 65)
-		get_tree().quit()
-		return
 	if "ride" not in args:
 		await _from("a_yard", ken.on(Vector2(178, 437.5), 2.4), h + Vector3(2, 1.0, 2), 65)
 		await _from("b_from_road", ken.on(Vector2(152, 430), 1.7), h + Vector3(0, 1.0, 3), 60)
 		await _from("c_deck", h + Vector3(-1.2, 1.9, 6.0), h + Vector3(-1.3, 1.1, 1.4), 55)
 		await _from("d_rack", ken.on(Kennel.RACK, 1.6) + Vector3(0.6, 0, 3.0), ken.on(Kennel.RACK, 1.0), 60)
 		await _from("e_board", ken.on(Kennel.BOARD, 1.6) + Vector3(-1.3, 0, 2.4), ken.on(Kennel.BOARD, 1.4), 60)
-		for i in 4:
+		for i in ken.dogs.size():
 			var d := ken.dogs[i]
 			ken.minds[i].do = ["sit", "lie", "stand", "sleep"][i]
 			ken.minds[i].t = 99.0
