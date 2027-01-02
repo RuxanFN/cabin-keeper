@@ -14,6 +14,7 @@ const CLAMP := Vector3(-0.012, -0.0158, -0.009)
 signal caught   ## the log has taken
 signal done     ## both hands are away again
 
+const AWAY := 0.3      ## s: what you were holding goes down first (three arms; Christian, 2027-01-01), and comes up again after
 const UP := 0.5        ## s: both come up, ...
 const DRAW := 0.75     ## ... the match is laid on, ...
 const FLARE := 0.95    ## ... struck, ...
@@ -36,6 +37,7 @@ var _ar: Node3D
 var _fire: GPUParticles3D
 var _glow: OmniLight3D
 var _said := 0
+var _holding := false
 
 
 func _ready() -> void:
@@ -60,6 +62,8 @@ func _ready() -> void:
 	_glow.light_energy = 0.0
 	_glow.position = Vector3(0, 0.2, 0.05)
 	_match.add_child(_glow)
+	_holding = hands.held_key_now() != "" or hands.held_key != ""
+	_t = -AWAY if _holding else 0.0
 	Sfx.play("matchbox", null, 0.6)
 	_process(0.0)
 
@@ -74,6 +78,8 @@ func _on(a: float, b: float) -> float:
 
 func _process(dt: float) -> void:
 	_t += dt
+	if _holding:
+		hands.stow = maxf(hands.stow, smoothstep(-AWAY, 0.0, _t) + dt * 5.0)   # and what cooking.gd raises it again before the hands are drawn
 	var box := BOX_LOW.lerp(BOX_AT, _on(0.0, UP)).lerp(BOX_LOW, _on(LOOK - 0.25, LOOK + 0.25))
 	_box.transform = Transform3D(Basis.from_euler(Vector3(0.55, 0.35, 0.0)).scaled(Vector3.ONE * K), box)
 	# the match lies its head on the near side of the box, runs along it, and comes up burning

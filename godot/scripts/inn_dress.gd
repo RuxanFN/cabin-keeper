@@ -90,7 +90,7 @@ const PLACES := [
 	["lamps:Lamp_acorn", Vector3(-1.70, 1.01, 2.88), PI, U, "lamps", false],
 	["inside:Deco_corkboard", Vector3(0.86, 2.15, 2.925), PI, U * 0.8, "cork", false],   # over the pegs
 	["inside:Deco_herbs", Vector3(-3.92, 2.3, -1.05), PI / 2, U, "herbs", false],
-	["inside:Deco_visitorShelf", Vector3(-3.98, 1.2, 2.05), PI / 2, U, "", true],
+	["inside:Deco_visitorShelf", Vector3(-3.98, 1.2, 2.35), PI / 2, U, "", true],
 	# outside
 	["cabin:Item_woodrack", WOODPILE_AT, PI / 2, Vector3(0.72, 1, 1), "", true],   # across the porch's left end, clear of the front window
 	["snowman:Item_snowman", Vector3(3.85, -0.15, 7.5), -2.75, U, "rank3", true],   # the yard snowman (blender/build_snowman.py); the yard is at -.06 here and his foot sits ~9 cm into it, packed, not perched

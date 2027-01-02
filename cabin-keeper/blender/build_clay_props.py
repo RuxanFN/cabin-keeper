@@ -5,7 +5,7 @@ of the same name: same origin, same size, and the same names on the parts the ga
 
   blender.exe -b --factory-startup --python build_clay_props.py -- <set>[,<set>] [--out <dir>] [--only Item_mug,Ing_corn] [--preview <png>]
 
-Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): pantry, room, yard, potty, grass, bags, keeps, coffee, groceries, coin, keys, plant, birds, wood, lanterns, parlour, tools, drive, pond, kitchen, chop, ice, held, journal, stove, cat, shed, chores, logholder. --preview draws the sculpts in a sheet and
+Sets, one glb and one map each (godot/assets/models/clay_<set>.glb): cookies, pantry, room, yard, potty, grass, bags, keeps, coffee, groceries, coin, keys, plant, birds, wood, lanterns, parlour, tools, drive, pond, kitchen, chop, ice, held, journal, stove, cat, shed, chores, logholder. --preview draws the sculpts in a sheet and
 writes no glb. The game finds them through Hands.CLAY (scripts/hands.gd). The kit is clay_kit.py; shapes several props share are in clay_props_lib.py.
 """
 import os, sys, time
@@ -18,7 +18,7 @@ OUT = A[A.index('--out') + 1] if '--out' in A else os.path.join(HERE, '..', '..'
 ONLY = A[A.index('--only') + 1].split(',') if '--only' in A else None
 TINT = {'MugRed': 0xA84338}   # what a tinted part is until the game says otherwise (white if not here)
 METAL = {'coin': (.35, .26)}   # a set that shines: how much of a metal it is, how rough. More metal is black in the hand: nothing there to mirror
-SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048, 'coin': 512, 'keys': 1024, 'plant': 2048, 'birds': 1024, 'wood': 2048, 'lanterns': 2048, 'parlour': 2048, 'tools': 2048, 'drive': 2048, 'pond': 2048, 'kitchen': 2048, 'chop': 1024, 'ice': 1024, 'held': 2048, 'journal': 2048, 'stove': 4096, 'cat': 2048, 'shed': 4096, 'chores': 1024, 'logholder': 1024}
+SETS, RES = {}, {'cookies': 2048, 'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048, 'coin': 512, 'keys': 1024, 'plant': 2048, 'birds': 1024, 'wood': 2048, 'lanterns': 2048, 'parlour': 2048, 'tools': 2048, 'drive': 2048, 'pond': 2048, 'kitchen': 2048, 'chop': 1024, 'ice': 1024, 'held': 2048, 'journal': 2048, 'stove': 4096, 'cat': 2048, 'shed': 4096, 'chores': 1024, 'logholder': 1024}
 def prop(kind, name, vox=.003):
     def wrap(fn): SETS.setdefault(kind, []).append((name, vox, fn)); return fn
     return wrap
@@ -184,6 +184,88 @@ def coffee_tray(p, name='Treat_coffee', glazes=((0x3F7F84, 0x25565C), (0xC0643C,
             for j in range(9): a = j * 2.4 + s_; r_ = .0305 - .0011 * (j % 3); k = mix(k, 0xE8C48C, .8 * ss(.0013 + .0003 * (j % 2) - np.hypot(u - r_ * math.cos(a), v - r_ * math.sin(a)), 0, .0005))
             return k
         c.cyl((x0, 0, z0 + .0520), .0353, .0045, drink(x0, s_) if drink else brew, .0012)
+
+
+# ================================================================ the cookies, whole and after each bite
+# Four kinds, each whole and with one to four bites gone (Christian, 2027-01-01: real bites, never a smaller cookie), and the crumbs that fall. Every stage is the same
+# cookie less a piece: nothing else may move, or the change shows. +Y is the first bite's edge, -Y is held. "Bite" is how deep the NEXT one goes, "Out" lies from it
+# toward the mouth: guest_snack.gd brings them to the lips.
+COOKIE = {'choc': (0xD49A55, 0xB47636, 0xEFCB8E), 'sugar': (0xF2DCAC, 0xDDBA7C, 0xFBF0D0), 'snick': (0xDDB074, 0xBC8846, 0xF1D6A2), 'ginger': (0xA8642E, 0x84461C, 0xCB8C50)}   # its crust, where it browned, its inside
+BITES = {'round': [(0, .0225, 0), (.0125, .0010, 42), (-.0095, -.0060, -36, .085), (.0015, -.0205, 0), (0, -.0330, 0)], 'ginger': [(0, .0165, 0), (.0165, .0070, 78), (-.0165, .0070, -78), (0, -.0160, 0), (0, -.0400, 0)]}
+def cookie_cut(bites):   # over 0 where it is bitten away: an arc of tooth marks to each bite, the middle of the thickness torn, not cut
+    def e(x, y, z):
+        out = np.full(x.shape, -1.0)
+        for i, (bx, by, a, *wide) in enumerate(bites):
+            a = math.radians(a); ux, uy = math.sin(a), math.cos(a); u = (x - bx) * ux + (y - by) * uy; t = (x - bx) * uy - (y - by) * ux
+            w = ((t / .0088 + .5 + .13 * i) % 1) * 2 - 1; top = ss(z, .004, .009)
+            arc = t * t / (wide[0] if wide else .046) + .0030 * (1 - np.sqrt(np.maximum(1 - w * w, 0))) + .0024 * bump(z, .0062, .0026) + .0012 * top
+            out = np.maximum(out, (u - arc) / np.sqrt(1 + (t / .023) ** 2))
+        return out + .0007 * noise(x, y, z, 300) + .0005 * noise(x, y, z, 520)
+    return e
+def cookie_line(pts, r):   # a string of icing, or one sprinkle
+    L = curve(pts, 4) if len(pts) > 2 else np.array(pts, float)
+    def d(x, y, z):
+        e = np.full(x.shape, 1e9)
+        for a, b in zip(L[:-1], L[1:]): e = np.minimum(e, cap(x, y, z, a, b, r, r))
+        return e
+    return d, tuple(np.stack([L.min(0) - r, L.max(0) + r], 1).ravel())
+def cookie(p, kind, n):
+    crust, brown_, inside = COOKIE[kind]; rnd = random_.Random(77 + len(kind)); marks = BITES['ginger' if kind == 'ginger' else 'round']; cut = cookie_cut(marks[:n]) if n else None
+    bx, by, a = marks[n][:3]; a = math.radians(a); p.node('Bite', (bx, by, .0062)); p.node('Out', (bx + .02 * math.sin(a), by + .02 * math.cos(a), .0062))
+    c = p.part('Cookie' + kind.title(), 1500 if n else 1100)
+    def put(d, col, box, k=.001, proud=0.0): c.P((lambda x, y, z: smax(d(x, y, z), cut(x, y, z) - proud, .0007)) if n else d, col, box, k)
+    R, H = .045, .0145
+    if kind == 'ginger':
+        z0, t = .0066, .46; E = [((0, .030, z0), .0165, (1, 1)), ((0, -.002, z0), .021, (1, 1.2)), ((.027, .007, z0), .0115, (1.55, .85)), ((-.027, .007, z0), .0115, (1.55, .85)), ((.013, -.031, z0), .0125, (.85, 1.5)), ((-.013, -.031, z0), .0125, (.85, 1.5))]
+        def whole(x, y, z):
+            e = None
+            for q, r, (sx, sy) in E: v = ell(x, y, z, q, (r * sx, r * sy, r * t)); e = v if e is None else smin(e, v, .009)
+            return smax(e, -z, .002) - .0004 * noise(x, y, z, 110)
+        def top(px, py):   # the height of its top there
+            z = np.linspace(.001, .020, 120); d = whole(np.full(120, px), np.full(120, py), z); return float(z[np.where(d < 0)[0][-1]]) if (d < 0).any() else z0
+        box = (-.047, .047, -.052, .049, -.001, .018); rim = lambda x, y: ss(np.hypot(x / .045, y / .050), .55, 1)
+    else:
+        wob = .030 if kind == 'snick' else .020; top = lambda px, py: H * (1 - .60 * min(1, math.hypot(px, py) / R) ** 2.6)
+        cracks = [(k * tau / 7 + rnd.uniform(-.25, .25), rnd.uniform(.004, .010), rnd.uniform(.026, .037)) for k in range(7)]
+        def whole(x, y, z):
+            q, th = np.hypot(x, y), np.arctan2(y, x); r = R * (1 + wob * (.6 * np.sin(3 * th + 1) + .5 * np.sin(5 * th + .4) + .35 * np.sin(8 * th + 2)))
+            e = smax(smax(z - H * (1 - .60 * np.clip(q / R, 0, 1.2) ** 2.6), q - r, .0075), -z, .0030) - .0007 * noise(x, y, z, 75) - .0003 * noise(x, y, z, 210)
+            return e + .0024 * crack(x, y, z) if kind == 'snick' else e
+        def crack(x, y, z):   # the crinkle: it splits as it bakes, from near the middle outward
+            q, th = np.hypot(x, y), np.arctan2(y, x); out = np.zeros(x.shape)
+            for a_, q0, q1 in cracks: w = np.angle(np.exp(1j * (th - a_ - .09 * np.sin(q * 260 + a_ * 5)))); out = np.maximum(out, np.exp(-(w * q / .0010) ** 2) * ss(q, q0, q0 + .004) * (1 - ss(q, q1 - .006, q1)))
+            return out * ss(z, .004, .006)
+        box = (-.049, .049, -.049, .049, -.001, .018); rim = lambda x, y: ss(np.hypot(x, y) / R, .62, 1.0)
+    def tone(x, y, z):
+        k = mix(lumpy(crust, brown_, .30, 65)(x, y, z), brown_, .55 * rim(x, y) + .45 * (1 - ss(z, 0, .004)))
+        if kind == 'snick': k = mix(mix(k, 0x8E5228, .55 * (noise(x, y, z, 330) > .50) * (z > .004)), inside, .65 * crack(x, y, z))
+        if kind == 'sugar': k = mix(k, 0xFFFFFF, .75 * (noise(x, y, z, 420) > .62) * (z > .004))
+        if not n: return k
+        deep = ss(-whole(x, y, z), .0010, .0022); crumb = mix(mix(paint(len(x), inside), crust, .40 * ss(noise(x, y, z, 240), .1, .8)), brown_, .75 * (noise(x, y, z, 430) > .52)); return k * (1 - deep.reshape(-1, 1)) + crumb * deep.reshape(-1, 1)
+    put(whole, tone, box)
+    if kind == 'choc':
+        spots = [(.002, .004), (.021, .012), (-.019, .015), (.006, .030), (-.008, -.016), (.022, -.014), (-.028, -.006), (-.017, .031), (.006, -.032), (.033, .002), (.016, .022), (-.006, .018)]
+        for i, (px, py) in enumerate(spots):   # half sunk in the top, and a few right inside, for the teeth to find
+            sunk = i > 8; r = .0052 * rnd.uniform(.85, 1.25); at = (px, py, .0062 if sunk else top(px, py) - r * .30); M_ = rot(rnd.uniform(-25, 25), rnd.uniform(-25, 25), rnd.uniform(0, 90))
+            def d(x, y, z, at=at, r=r, M_=M_): q = [M_[0, j] * (x - at[0]) + M_[1, j] * (y - at[1]) + M_[2, j] * (z - at[2]) for j in range(3)]; return rbox(q[0], q[1], q[2], (0, 0, 0), (r, r * .82, r * .66), r * .42)
+            m = r * 1.5; put(d, lumpy(0x4A2A18, 0x2C170C, .5, 160), (at[0] - m, at[0] + m, at[1] - m, at[1] + m, at[2] - m, at[2] + m), .0006, .0006)
+    elif kind == 'sugar':
+        for i in range(22):
+            q, th = R * .84 * math.sqrt((i + .5) / 22), i * 2.39996 + rnd.uniform(-.3, .3); px, py, b = q * math.cos(th), q * math.sin(th), rnd.uniform(0, pi); z = top(px, py) + .0004; v = (.0034 * math.cos(b), .0034 * math.sin(b))
+            d, bx_ = cookie_line([(px - v[0], py - v[1], z), (px + v[0], py + v[1], z)], .00135); h = (0xF2A0B6, 0x95C4E8, 0xF5D677, 0xFFF8EE)[i % 4]; put(d, lambda x, y, z, h=h: paint(len(x), h), bx_, .0004)
+    elif kind == 'ginger':
+        ice = lambda x, y, z: paint(len(x), 0xFFF8EE)
+        def line(pts, r=.0014): d, b = cookie_line([(u, v, top(u, v) + .0004) for u, v in pts], r); put(d, ice, b, .0005)
+        for s_ in (-1, 1):
+            line([(s_ * .0355 + (k % 2) * s_ * .003, .0135 - k * .0034) for k in range(5)]); line([(s_ * .013 - .0065 + k * .0033, -.041 + (k % 2) * .003) for k in range(5)])
+            e = (s_ * .0058, .034); put(lambda x, y, z, e=e, z_=top(*e): ell(x, y, z, (e[0], e[1], z_), (.0025, .0025, .0014)), ice, (e[0] - .003, e[0] + .003, e[1] - .003, e[1] + .003, 0, .020), .0005)
+        line([(math.cos(q) * .0068, .0272 - math.sin(q) * .0046) for q in [pi * (.12 + .76 * k / 6) for k in range(7)]], .0012)
+        for k, h in enumerate((0xD23A3A, 0x4E9A4E, 0xD23A3A)):
+            py = .006 - k * .0095; put(lambda x, y, z, py=py, z_=top(0, py): ell(x, y, z, (0, py, z_ + .0004), (.0035, .0035, .0022)), lumpy(h, h, 0, 50), (-.004, .004, py - .004, py + .004, 0, .020), .0005)
+for kind_ in COOKIE:
+    for n_ in range(5): prop('cookies', 'Item_cookie_%s%s' % (kind_, '_b%d' % n_ if n_ else ''), .0008)(lambda p, k=kind_, n=n_: cookie(p, k, n))
+    def crumb_(p, k=kind_): c = p.part('Crumb' + k.title(), 60); c.P(lambda x, y, z: smin(ell(x, y, z, (-.0014, 0, .0034), (.0034, .0030, .0030)), ell(x, y, z, (.0024, .0012, .0026), (.0026, .0022, .0024)), .0008) - .0009 * noise(x, y, z, 700), lumpy(COOKIE[k][2], COOKIE[k][0], .9, 260), (-.007, .007, -.006, .006, -.001, .009), .0005)
+    prop('cookies', 'Item_crumb_%s' % kind_, .0006)(crumb_)
 
 
 # ================================================================ the room

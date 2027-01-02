@@ -253,6 +253,7 @@ const SOUP := ["Item_bowl", "Item_spoon"]   ## in clay (blender/build_clay_soup.
 const CLAY := {
 	"plant": ["Item_bigplant"],
 	"logholder": ["Item_logholder"],
+	"cookies": ["Item_cookie_choc", "Item_cookie_choc_b1", "Item_cookie_choc_b2", "Item_cookie_choc_b3", "Item_cookie_choc_b4", "Item_cookie_sugar", "Item_cookie_sugar_b1", "Item_cookie_sugar_b2", "Item_cookie_sugar_b3", "Item_cookie_sugar_b4", "Item_cookie_snick", "Item_cookie_snick_b1", "Item_cookie_snick_b2", "Item_cookie_snick_b3", "Item_cookie_snick_b4", "Item_cookie_ginger", "Item_cookie_ginger_b1", "Item_cookie_ginger_b2", "Item_cookie_ginger_b3", "Item_cookie_ginger_b4", "Item_crumb_choc", "Item_crumb_sugar", "Item_crumb_snick", "Item_crumb_ginger"],
 	"parlour": ["Decor_gramophone", "Item_chest"],
 	"chores": ["Item_wipecloth", "Cocoa_spill"],
 	"pantry": ["Ing_potato", "Ing_carrot", "Ing_onion", "Ing_turnip", "Ing_mushroom", "Ing_corn", "Ing_oats", "Ing_barley", "Ing_honey", "Ing_milk", "Ing_cream", "Ing_cocoa", "Item_mug"],

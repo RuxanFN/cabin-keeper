@@ -138,9 +138,10 @@ func _meal(gs: Guests) -> String:
 	return ""
 
 
-## A mug and a cookie on several builds: both mittens on it, up to the lips for every sip and bite, and nothing snaps.
+## A mug and every kind of cookie on several builds: in one hand and never out of it, up to the lips for every sip and bite, nothing snaps, and a cookie is bitten, not shrunk.
 func _snack(gs: Guests) -> String:
-	for s in [["chef", "mug", "Item_mug"], ["santa", "mug", "Item_mug"], ["girl", "mug", "coffee"], ["countrygirl", "cookie", "Item_cookie_sugar"], ["santa", "cookie", "Item_cookie_choc"]]:
+	for s in [["chef", "mug", "Item_mug"], ["santa", "mug", "Item_mug"], ["girl", "mug", "coffee"], ["wizard", "mug", "cider"], ["girl", "cookie", "Item_cookie_sugar"],
+			["santa", "cookie", "Item_cookie_choc"], ["chef", "cookie", "Item_cookie_snick"], ["hiker", "cookie", "Item_cookie_ginger"]]:
 		var g := Guest.new()
 		g.data = {"look": {"tripo": s[0]}, "key": "snack", "name": s[0]}
 		gs.add_child(g)
@@ -149,41 +150,85 @@ func _snack(gs: Guests) -> String:
 		g.pose_sit_blend(1.0, 0.5)
 		g.state = "sitting"
 		g._serve({"k": s[1], "item": s[2]})
-		var why := "" if g.eating() else "no model for it"
-		var was := Vector3.INF
-		var near := INF
-		var had := 0
-		var last := -90
-		for i in 60 * 30:
-			if why != "" or not g.eating():
-				break
-			var first := i < 70   # the hands are still on their way to it
-			g._snacking(1.0 / 60.0)
-			if g.snack == null or g.snack.is_queued_for_deletion():
-				break
-			var at := g.snack.global_position
-			if was != Vector3.INF and at.distance_to(was) > 0.04:
-				why = "it jumped %.1f cm in a frame" % (at.distance_to(was) * 100.0)
-			was = at
-			for a in 2:
-				var off: float = (g.elbows[a] as Node3D).to_global(g.hand_offs[a]).distance_to(at)
-				if not first and off > float(g.snack.get_meta("half").x) + float(g.skin.body.hand_r) * 0.5 + 0.03:
-					why = "mitten %d is %.0f cm off it, %.1f s in" % [a, off * 100.0, i / 60.0]
-			near = minf(near, at.distance_to((g.head as Node3D).to_global(g.mouth_off)))
-			if g.eat != null and int(g.eat.bite) > had:
-				had = g.eat.bite
-				if i - last < 90:
-					why = "sip or bite %d came %.1f s after the last" % [had, (i - last) / 60.0]
-				last = i
-				if near > 0.12:
-					why = "sip or bite %d stopped %.0f cm from the lips" % [had, near * 100.0]
-				near = INF
-		if why == "" and (had != (Guest.SIPS if s[1] == "mug" else Guest.BITES) or g.eating() or g.course != null):
-			why = "%d sips or bites, still eating %s" % [had, g.eating()]
+		var why := _have(g, s[1] == "mug", s[2]) if g.having else "no model for it"
 		g.free()
 		if why != "":
-			return "a %s (%s): %s" % [s[1], s[0], why]
+			return "a %s (%s): %s" % [s[2], s[0], why]
 	return ""
+
+
+func _have(g: Guest, mug: bool, what: String) -> String:
+	var was := Vector3.INF
+	var arms := []
+	var near := INF
+	var had := 0
+	var size := g.snack.global_basis.get_scale()
+	var full := _tris(g.snack)
+	for i in 60 * 60:
+		var shown := g.snack.get_child(0).name if not mug else &""
+		g._snacking(1.0 / 60.0)
+		var h := g.having
+		if h == null:
+			if had != (GuestSnack.SIPS if mug else GuestSnack.BITES) or g.eating() or g.course != null:
+				return "%d sips or bites, still eating %s" % [had, g.eating()]
+			return ""
+		var at := "%s, %.1f s in" % [h.step_, i / 60.0]
+		var now := g._arm_pose()
+		for j in arms.size():
+			if (arms[j] as Quaternion).angle_to(now[j]) > 0.22:
+				return "an arm jerked %.2f rad in a frame (joint %d, %s)" % [(arms[j] as Quaternion).angle_to(now[j]), j, at]
+		arms = now
+		var lips := (g.head as Node3D).to_global(g.mouth_off)
+		var mitt: Vector3 = (g.elbows[1] as Node3D).to_global(h._palm())
+		if (g.elbows[0] as Node3D).to_global(g.hand_offs[0]).distance_to(h._rest(0)) > 0.12 and h._in >= 1.0:
+			return "the other hand is not at rest (%s)" % at
+		if h._gone:   # the last piece is eaten
+			if not mug and g.snack.visible:
+				return "the last piece is still there (%s)" % at
+		else:
+			if not g.snack.global_basis.get_scale().is_equal_approx(size):
+				return "it changed size (%s)" % at
+			var o := g.snack.global_position
+			if was != Vector3.INF and o.distance_to(was) > 0.035:
+				return "it jumped %.1f cm in a frame (%s)" % [o.distance_to(was) * 100.0, at]
+			was = o
+			var off := (g.snack.global_transform * (h._grip() / GuestSnack.SIZE)).distance_to(mitt)
+			if not h.step_ in ["take", "rest"] and off > 0.004:
+				return "the hand is %.1f cm off it (%s)" % [off * 100.0, at]
+			if mug:
+				near = minf(near, (g.snack.global_transform * Vector3(0, h._rim.y, 0)).distance_to(lips) - h._rim.x * GuestSnack.SIZE)
+			else:
+				near = minf(near, (g.snack.global_transform * h._bite).distance_to(lips))
+		if h.n > had:
+			if absf(near) > 0.05:
+				return "sip or bite %d stopped %.1f cm from the lips" % [h.n, near * 100.0]
+			had = h.n
+			near = INF
+			if not mug and had < GuestSnack.BITES:
+				var left := _tris(g.snack)
+				if left > full * 0.93:   # each bite is a good piece of the cookie
+					return "no piece is missing after bite %d of the %s (%.0f%% of its outline left)" % [had, what, left / full * 100.0]
+				full = left
+		elif not mug and g.snack.get_child(0).name != shown:
+			return "the cookie changed without a bite (%s)" % at
+	return "still at it after a minute"
+
+
+## How much of a cookie there is, seen from above (m2), at its own size.
+func _tris(it: Node3D) -> float:
+	var out := 0.0
+	for m: MeshInstance3D in it.find_children("*", "MeshInstance3D", true, false):
+		for v in _flat(m.mesh):
+			out += v
+	return out
+
+
+func _flat(mesh: Mesh) -> Array:
+	var f := mesh.get_faces()
+	var out := []
+	for i in range(0, f.size(), 3):
+		out.append(absf((f[i + 1] - f[i]).cross(f[i + 2] - f[i]).y) * 0.25)
+	return out
 
 
 ## Every Tripo person (assets/models/tripo/*.glb) builds as one, has all twelve joints (with the curling mittens), and its skin follows a

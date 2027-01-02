@@ -215,6 +215,8 @@ func prompt_for(player: Node3D) -> String:
 		return cart.counter_prompt().strip_edges()
 	if kind == "clothing":
 		return "E: try on"
+	if kind == "police" and StoryPhone.expected():
+		return "E: talk"
 	if PROMPTS.has(kind):
 		return PROMPTS[kind]
 	if kind == "library":
@@ -243,6 +245,8 @@ func interact(_player: Node3D) -> void:
 		var C: Dictionary = TownFolk.CLERKS[kind]
 		var first: bool = int(GameState.g.townMetDay.get(C.key, -1)) != int(GameState.g.night)
 		life.meet(C.key)
+		if kind == "police" and StoryPhone.visit(mgr):
+			return
 		if food:
 			food.use(C.name, C.role, C.hello if first else C.again)
 			return

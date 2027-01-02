@@ -425,7 +425,8 @@ func _pick_guests() -> Array:
 			r.hello = [_pick_line(["Remember me? I told everyone in the valley about this place.", "Back again! I hoped you'd still be here.", "I could have stopped at the lodge. I came here instead. Do not tell the lodge."]), D.LIKE_LINES[r.likes]]
 			list.append(r)
 		else:   # now and then a regular with a look of their own instead of a made-up traveler
-			var rc: Array = QD.REGULAR_CHARS.filter(func(o): return not list.any(func(x): return x.key == o.key))
+			var rc: Array = QD.REGULAR_CHARS.filter(func(o): return not list.any(func(x): return x.key == o.key) \
+				and (o.key != "detective" or StoryPhone.stage() == "met"))   # you know the inspector's voice before his face
 			list.append(regular_char(rc.pick_random()) if n >= 2 and randf() < 0.2 and not rc.is_empty() else generic_guest())
 	story.make_group(list.slice(0, seats))
 	GameState.n.turnedAway = maxi(0, list.size() - seats)

@@ -208,6 +208,8 @@ static func staying(guest: String) -> bool:
 static func where(f: Dictionary, hour: float, walk_hours: Callable) -> Dictionary:
 	if f.key == "garage_clerk" and car_damaged():
 		return {"place": "garage_clerk", "walking": false, "from": "garage_clerk", "to": "garage_clerk", "t": 1.0}
+	if f.key == "police_clerk" and StoryPhone.expected():   # he said any hour
+		return {"place": "police_clerk", "walking": false, "from": "police_clerk", "to": "police_clerk", "t": 1.0}
 	if f.has("guest") and staying(f.guest):
 		return {"place": f.home, "walking": false, "from": f.home, "to": f.home, "t": 1.0}
 	if f.key == TownBusker.KEY and not TownBusker.out():

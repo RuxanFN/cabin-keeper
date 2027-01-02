@@ -46,7 +46,7 @@ func run() -> void:
 	await _snap("special_flurry", cam_from, cam_to)
 	await get_tree().create_timer(5.0).timeout
 	await _snap("special_flurry_gift", cam_from, cam_to)
-	await _snap("visitors_shelf", Vector3(-1.6, 1.7, 1.2), Vector3(-3.98, 1.1, 2.05))
+	await _snap("visitors_shelf", Vector3(-1.6, 1.7, 1.2), Vector3(-3.98, 1.1, 2.35))
 	gs.clear_guests()
 	gs.story.add_keepsake("globe", "Ada")
 	gs.story.add_keepsake("bird", "Test")

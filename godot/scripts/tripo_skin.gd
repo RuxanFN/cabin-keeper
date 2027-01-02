@@ -675,13 +675,17 @@ func _curl(dt: float) -> void:
 				held = true
 		if guest.eat != null and guest.lap != null:
 			held = i == 1 or guest.eat.put   # the bowl rides on an open mitten
-		_grip[i] = move_toward(_grip[i], 1.0 if held else 0.15, dt * 5.0)   # a little curl at rest: a relaxed hand
+		var k := 1.0 if held else 0.15
+		if guest.having != null and i == 1 and guest.eat != null:   # a mug's handle, a cookie's edge
+			k = guest.eat.get("curl", 0.15)
+		_grip[i] = move_toward(_grip[i], k, dt * 5.0)   # a little curl at rest: a relaxed hand
 		var z: float = (-1.0 if i == 0 else 1.0) * 1.25 * _grip[i]   # toward the palm, which faces the leg
 		if absf(f.rotation.z - z) > 0.001:
 			f.rotation = Vector3(0, 0, z)
 
 
 var _open := 0.0
+var _full := 0.0
 var _sad := 0.0
 
 
@@ -691,14 +695,18 @@ func _open_mouth(dt: float) -> void:
 	var m: MeshInstance3D = guest.mouth
 	var want := clampf((m.scale.y - 0.2) / 1.3, 0.0, 1.0) if m != null and m.visible else 0.0
 	var low := clampf(-float(guest.face.cur.smile), 0.0, 1.0) if guest.face else 0.0
-	if _open == want and _sad == low:
+	if _open == want and _sad == low and _full == guest.cheek:
 		return
+	_full = guest.cheek
 	_open = move_toward(_open, want, dt * 12.0)
 	_sad = move_toward(_sad, low, dt * 2.5)
 	for mi: MeshInstance3D in person.find_children("*", "MeshInstance3D", true, false):
 		if mi.skin and mi.get_blend_shape_count() > 0:
 			mi.set_blend_shape_value(0, _open)
-			if mi.get_blend_shape_count() > 1:
+			var ck := mi.find_blend_shape_by_name("cheek")
+			if ck >= 0:
+				mi.set_blend_shape_value(ck, _full)
+			if mi.get_blend_shape_count() > 1 and ck != 1:
 				mi.set_blend_shape_value(1, _sad)
 
 
@@ -868,6 +876,12 @@ func smooth_eyes(eyes: Array, mouth := [], skin_col := Color(0, 0, 0, 0), pipe :
 						shapes[si].append(_frown(arrs[si], xf, xi, mouth))
 				for pk in pockets:
 					pk[1].append(_frown(pk[0], xf, xi, mouth))
+			am.add_blend_shape("cheek")
+			for si in arrs.size():
+				if not shapes[si].is_empty():
+					shapes[si].append(_cheeks(arrs[si], xf, xi, mouth))
+			for pk in pockets:
+				pk[1].append(_shape(pk[0], []))
 			am.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_NORMALIZED   # _shape
 		for si in arrs.size():
 			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrs[si], shapes[si], lods_of(arrs[si]), fmts[si])
@@ -877,7 +891,8 @@ func smooth_eyes(eyes: Array, mouth := [], skin_col := Color(0, 0, 0, 0), pipe :
 				continue
 			var nb := []
 			if shapes.any(func(x): return not x.is_empty()):
-				nb = [_shape(pipes[pi], [])]
+				for bi in am.get_blend_shape_count():
+					nb.append(_shape(pipes[pi], []))
 			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, pipes[pi], nb, {}, fmts[pi])
 			am.surface_set_material(am.get_surface_count() - 1, mats[pi])
 			am.surface_set_name(am.get_surface_count() - 1, "Pipe")
@@ -1338,6 +1353,24 @@ static func _frown(arr: Array, xf: Transform3D, xi: Transform3D, m: Array) -> Ar
 			continue
 		var dy := mh * (0.55 - 1.15 * minf(u * u, 1.0)) * k
 		out[i] = xi.basis * Vector3(0.0, dy, 0.0 if fit.is_empty() else face.call(x, y + dy) - face.call(x, y))
+	return _shape(arr, out)
+
+
+## Both cheeks filled out from inside, beside the mouth: a mouthful (GuestSnack).
+static func _cheeks(arr: Array, xf: Transform3D, xi: Transform3D, m: Array) -> Array:
+	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var out := PackedVector3Array()
+	out.resize(vs.size())
+	var hw := maxf(float(m[2]) * 0.5, 0.025)
+	for i in vs.size():
+		var p := xf * vs[i]
+		var q := Vector2(absf(p.x - float(m[0])) - hw - 0.03, p.y - float(m[1]) - 0.008).length() / 0.045
+		if q >= 1.0 or p.z < 0.02:
+			continue
+		var nn := (xf.basis * ns[i]).normalized()
+		if nn.z > 0.0:
+			out[i] = xi.basis * (nn * 0.013 * (1.0 - smoothstep(0.0, 1.0, q)))
 	return _shape(arr, out)
 
 

@@ -66,7 +66,9 @@ var cat_t := 0.0
 var wait_needs := false
 var queue: Array = []         ## given and not begun yet, in the order you gave it: {k: meal, plate, mug or cookie, ...}
 var course = null             ## the one of those in their hands
-var snack: Node3D = null      ## the mug or the cookie, between both mittens (a bowl or a plate is `lap`)
+var snack: Node3D = null      ## the mug or the cookie in the right mitten (a bowl or a plate is `lap`)
+var having: GuestSnack = null ## ... and how they have it
+var cheek := 0.0              ## 0..1: full of cookie (TripoSkin._open_mouth)
 var anim := ""                 ## "", tobed, toloft
 var lying := false
 var in_loft := false
@@ -765,7 +767,10 @@ func reach_held(i: int, target: Vector3, h: Vector3, roll: float, lift: float) -
 	var p := E0.y * h.y + E0.z * h.z   # |E0 + Rx(b) h| = |T|, solved for the bend b
 	var q := E0.z * h.y - E0.y * h.z
 	var c0 := (T.length_squared() - E0.length_squared() - h.length_squared()) * 0.5 - E0.x * h.x
-	var b := clampf(atan2(q, p) - acos(clampf(c0 / Vector2(p, q).length(), -1.0, 1.0)), -BEND, 0.0)
+	var far := c0 / Vector2(p, q).length()
+	if far > 0.88:   # never quite straight: there the elbow would snap. The hand stops up to a centimetre short
+		far = 0.88 + 0.1 * (1.0 - exp((0.88 - far) / 0.1))
+	var b := clampf(atan2(q, p) - acos(maxf(far, -1.0)), -BEND, 0.0)
 	elbow.rotation = Vector3(b, -roll * side, 0)
 	var ax := T.normalized()
 	var turn := Basis(Quaternion((E0 + Basis(Vector3.RIGHT, b) * h).normalized(), ax))
@@ -857,11 +862,10 @@ func _on_thigh(i: int) -> Vector3:
 	var up := global_basis.y.normalized() * (0.05 + hr * 0.8) + global_basis.z.normalized() * lap_fwd
 	var hip := (legs[j] as Node3D).global_position
 	var knee := (knees[j] as Node3D).global_position
-	var p := hip
-	for k in [0.75, 0.6, 0.45, 0.3]:
-		p = hip.lerp(knee, k) + up
-		if p.distance_to(sh) < far:
-			break
+	var along := knee - hip   # as far along as the arm reaches, without steps: the hand hopped from one to the next as they leaned
+	var m := (hip + up - sh).dot(along) / along.length_squared()
+	var k := -m + sqrt(maxf(0.0, m * m - ((hip + up - sh).length_squared() - far * far) / along.length_squared()))
+	var p := hip + along * clampf(k, 0.3, 0.75) + up
 	return sh + (p - sh).limit_length(far * 1.04)   # arms too short to reach it: the hand rests a little higher, or the arm locked straight
 
 
@@ -1764,11 +1768,7 @@ func _eating(dt: float, t: float) -> void:
 		_course_done()
 
 
-const SIPS := 4      ## of a mug, and bites of a cookie
-const BITES := 3
-
-
-## A mug or a cookie in front of them, for both mittens. The node's origin is the thing's own middle; `r` and `top` are its half depth and height.
+## A mug or a cookie: what is done with it is GuestSnack's.
 func _take_snack() -> void:
 	var what := String(course.item)
 	var o := Hands.clone_item(what if what.begins_with("Item_") else "Treat_" + what)
@@ -1780,94 +1780,26 @@ func _take_snack() -> void:
 		one.owner = null
 		o.free()
 		o = one
+		o.position = Vector3.ZERO
 	if what == "Item_mug":
 		CocoaMug.dress(o, 1.0, int(course.get("mallows", 0)))
-	var body := o.find_child("MugBody", true, false) as MeshInstance3D
-	var b := _aabb(o) if body == null else Hands._rel(body, o) * body.get_aabb()
-	var mid := b.get_center()
-	if course.k == "mug":   # round, but for its handle: the mittens go to its sides
-		if absf(mid.x - o.position.x) < 0.04:
-			mid.x = o.position.x
-		b.size.x = b.size.z
-	snack = Node3D.new()
-	snack.add_child(o)
-	o.position -= mid
-	person.add_child(snack)
-	snack.scale = Vector3.ONE * IN_LAP / scale
-	snack.set_meta("half", b.size * 0.5 * IN_LAP)
+	var it := Node3D.new()
+	it.add_child(o)
+	person.add_child(it)
+	having = GuestSnack.new(self, it, course.k == "mug")
 
 
-## Both mittens come to it, lift it to the lips for each sip or bite and take it down again. Of a cookie nothing is left; a mug is set aside.
 func _snacking(dt: float) -> void:
-	if eat == null:
-		eat = {"ph": 0.0, "bite": 0, "arms": _arm_pose(), "in": 0.0, "had": 0.0, "lifts": 0}
-	var E: Dictionary = eat
-	var mug: bool = course.k == "mug"
-	var all := SIPS if mug else BITES
-	E.in = minf(1.0, E.in + dt / 1.1)
-	if E.in > 0.7:
-		E.ph += dt / (3.0 if mug else 2.6)
-	if E.ph >= 1.0 and E.bite < all:
-		E.ph = 0.0
-		E.lifts += 1
-	var up := _smoother01(E.ph / 0.3) * (1.0 - _smoother01((E.ph - 0.55) / 0.27))
-	if E.ph > 0.42 and E.bite == E.lifts:
-		E.bite += 1
-		Sfx.play("eat_drink" if mug else "eat_soft", (head as Node3D).global_position, 0.6)
-	E.had = move_toward(E.had, E.bite, dt / 0.35)
-	var left := 1.0 - float(E.had) / all
-	var half: Vector3 = snack.get_meta("half")
-	var size := 1.0
-	if mug:
-		var top := snack.find_child("C*Top*", true, false) as Node3D
-		if top:
-			if not top.has_meta("y0"):
-				top.set_meta("y0", top.position.y)
-			top.position.y = float(top.get_meta("y0")) - 0.036 * (1.0 - left)
-			top.visible = left > 0.02
-	else:   # smaller with every bite
-		size = maxf(0.01, pow(left, 0.6))
-		snack.scale = Vector3.ONE * IN_LAP * size / scale
-		snack.visible = left > 0.02
-	var chew := (0.5 - 0.5 * cos(E.ph * TAU * 5.0)) * _smoother01((E.ph - 0.5) / 0.08) * (1.0 - _smoother01((E.ph - 0.85) / 0.15)) if not mug else 0.0
-	var ek := 1.0 - exp(-dt * 7.0)
-	head.rotation = head.rotation.lerp(Vector3(lerpf(0.14, -0.16 if mug else 0.0, up) + chew * 0.025, 0.0, 0.0), ek)
-	torso.rotation.x = lerpf(torso.rotation.x, 0.02 + up * 0.04, ek)
-	# at rest in front of the chest, clear of a scarf or a beard; up, its near rim is at the lips
-	var ml := person.to_local((head as Node3D).to_global(mouth_off))
-	var sh := person.to_local((arms[0] as Node3D).global_position)
-	var low := Vector3(0.0, minf(sh.y - 0.16, ml.y - 0.3), ml.z + 0.13)
-	var rim := torso.to_local(person.to_global(low))
-	low.z += skin.clear(rim).z - rim.z
-	var th := -(0.25 + 0.2 * (1.0 - left)) * up if mug else lerpf(0.5, 1.1, up)   # a cookie is held with its face to you
-	var near := Vector3(0.0, half.y * cos(th) + half.z * size * sin(th), half.y * sin(th) - half.z * size * cos(th))
-	var lips := ml + (Vector3(0.0, 0.0, mouth_guard) - near) / scale
-	var at := low.lerp(lips, up)
-	var side := half.x * size / scale.x + (skin.body.get("hand_r", 0.05) as float) * 0.5
-	var fold := _hand_at(-BEND, hand_offs[1], (elbows[1] as Node3D).position).length()   # no nearer than an arm folds: a child's mittens stayed in the air past the mug
-	at.z = maxf(at.z, sh.z + sqrt(maxf(0.0, fold * fold - (absf(sh.x) - side) ** 2 - (at.y - sh.y) ** 2)))
-	elbow_side = 0.2
-	for i in 2:
-		(elbows[i] as Node3D).rotation = Vector3.ZERO
-		reach_arm(i, person.to_global(at + Vector3(signf((arms[i] as Node3D).position.x) * side, 0.0, 0.0)))
-	elbow_side = 0.75
-	var right := person.to_local((elbows[1] as Node3D).to_global(hand_offs[1]))
-	if E.in < 1.0:
-		_ease_arms(E.arms, _smoother01(E.in))
-	snack.position = at + person.to_local((elbows[1] as Node3D).to_global(hand_offs[1])) - right   # it comes up with the right mitten, then the left takes its other side
-	snack.rotation.x = th
+	if having.step(dt):
+		return
+	eat = null
+	having.drop()
+	having = null
 	if mouth:
-		var o := maxf(0.3 * up if mug else 0.0, _smoother01((E.ph - 0.24) / 0.1) * (1.0 - _smoother01((E.ph - 0.42) / 0.06)) * 0.6 if not mug else 0.0)
-		o = maxf(o, chew * 0.32)
-		mouth.visible = o > 0.05
-		mouth.scale = Vector3(0.85 + o * 0.3, 0.3 + o * 1.25, 0.4)
-	if E.bite >= all and E.ph > 0.9:
-		eat = null
-		if mug:
-			Sfx.play("cup_set", snack.global_position, 0.6)
-		snack.queue_free()
-		snack = null
-		_course_done()
+		mouth.visible = false
+	var at := func(i: int) -> Vector3: return torso.to_local((elbows[i] as Node3D).to_global(hand_offs[i]))
+	face.hands = {"L": at.call(0), "R": at.call(1), "ty0": torso.position.y}   # resting goes on from here (Faces.body_language)
+	_course_done()
 
 
 ## 1.0 setSoupLevel(): the soup drops as they eat, shrinking about the bowl's centre so it never pokes through the sides.
@@ -1913,11 +1845,12 @@ func go_to_sleep() -> void:
 	state = "asleep"
 	Sfx.person("yawn", data, global_position + Vector3.UP * 1.1)
 	_drop_spoon()
-	for x in [lap, snack]:
-		if x:
-			x.queue_free()
+	if having:
+		having.drop()
+		having = null
+	if lap:
+		lap.queue_free()
 	lap = null
-	snack = null
 	course = null
 	queue.clear()
 	var s: Dictionary = mgr.seat(seat)
