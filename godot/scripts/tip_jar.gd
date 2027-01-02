@@ -17,7 +17,7 @@ const ROOM := Rect2(-0.335, -0.118, 0.565, 0.343)   ## the bare counter round it
 const CROCK := Vector3(-0.245, 0.032, 0.078)        ## the spoon crock: x, z, radius
 const CELL := 0.03
 const SWEEPS := 3
-const EYE := Vector3(0.53, 0.50, 0.01)
+const EYE := Vector3(0.47, 0.45, 0.01)
 const LOOK := Vector3(0.045, 0.055, 0.02)
 const ARM := 1.05
 const RAISE := 0.55     ## s: the hammer comes up, ...
@@ -355,6 +355,7 @@ func begin(p: Node3D) -> void:
 func _build_hands() -> void:
 	_arms = WorldArms.new(_p.hands, Vector3.ZERO)
 	_arms.size = ARM
+	_arms.leans = true
 	_arms.shoulder = Vector3(0.20, -0.40, 0.06)
 	add_child(_arms)
 	_arms.glow.light_cull_mask = 0xFFFFF
@@ -620,7 +621,7 @@ func _sweep_hand() -> void:
 	var down := smoothstep(0.0, 0.24, _t)
 	var pull := smoothstep(0.22, 0.85, _t / SWEEP * 1.05)
 	var away := smoothstep(SWEEP - 0.1, SWEEP + CARRY, _t)
-	var far := Vector3(-0.13, 0.055, _lot_z)
+	var far := Vector3(-0.095, 0.055, _lot_z)
 	var at := far + Vector3(0.20, 0.20, -0.06) * (1.0 - down)
 	at = at.lerp(Vector3(edge + 0.03, 0.045, _lot_z), pull) + Vector3(0.18, -0.10, -0.25) * away
 	# the other hand waits under the edge, palm up
@@ -677,7 +678,7 @@ func _brush_hand(dt: float) -> void:
 	var down := smoothstep(0.0, 0.22, _t)
 	var pull := smoothstep(0.20, BRUSH, _t)
 	var away := smoothstep(BRUSH, BRUSH + 0.3, _t)
-	var at := (Vector3(-0.12, 0.05, 0.0) + Vector3(0.22, 0.20, -0.08) * (1.0 - down)).lerp(Vector3(ROOM.end.x + 0.06, 0.05, 0.0), pull) + Vector3(0.20, -0.2, -0.25) * away
+	var at := (Vector3(-0.09, 0.05, 0.0) + Vector3(0.22, 0.20, -0.08) * (1.0 - down)).lerp(Vector3(ROOM.end.x + 0.06, 0.05, 0.0), pull) + Vector3(0.20, -0.2, -0.25) * away
 	_flat_hand(_palm, at, Vector3.UP)
 	if _said < 1 and pull > 0.03:
 		_said = 1

@@ -65,7 +65,7 @@ def line(key):   # [height at the middle, how much more at the corners], or None
         off = abs(A @ (a, b) - ys)
         keep = off <= max(.0015, np.sort(off)[int(len(off) * .7)])
         us, ys = us[keep], ys[keep]
-    return (a + .0005, b) if abs(a - my) < mh * .5 and -.1 * mh < b < 1.1 * mh else None
+    return (a + .0005, b) if abs(a - my) < mh * .6 and -.1 * mh < b < 1.1 * mh else None
 
 
 if __name__ == '__main__':
