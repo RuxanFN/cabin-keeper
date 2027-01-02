@@ -180,7 +180,7 @@ func _have(g: Guest, mug: bool, what: String) -> String:
 		arms = now
 		var lips := (g.head as Node3D).to_global(g.mouth_off)
 		var mitt: Vector3 = (g.elbows[1] as Node3D).to_global(h._palm())
-		if (g.elbows[0] as Node3D).to_global(g.hand_offs[0]).distance_to(g._on_thigh(0)) > 0.12 and h._in >= 1.0:
+		if (g.elbows[0] as Node3D).to_global(g.hand_offs[0]).distance_to(h._rest(0)) > 0.12 and h._in >= 1.0:
 			return "the other hand is not at rest (%s)" % at
 		if h._gone:   # the last piece is eaten
 			if not mug and g.snack.visible:

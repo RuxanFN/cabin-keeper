@@ -13,7 +13,7 @@ const SIPS := 4
 const BITES := 5              ## the last one is the piece that is left
 const SIZE := Guest.IN_LAP
 const GRIP := 0.024           ## m the mitten takes of a cookie's edge
-const TABLE := 0.84           ## m up: a hand at the table's seat stays over it
+const TABLE := 0.80           ## m up from their feet: the top of the table, at its seat
 const MAX_TURN := 0.62        ## rad a round cookie turns in the fingers, ...
 const MAX_TURN_LONG := 1.05   ## ... and a gingerbread man
 
@@ -31,11 +31,12 @@ var _arm := {}                ## place -> Vector2(roll, lift) of reach_held
 var _now := Vector2.ZERO      ## the arm's roll and lift, as they are: they follow the thing from frame to frame
 var _goal := Vector2.ZERO     ## ... and where they are easing to
 var _last := []               ## that arm's two joints, last frame
+var _belly := []              ## where the two hands rest on a belly too big to have them on the thighs (the torso's space)
 var _todo := []               ## places whose arm is still to be worked out
 var _from := []               ## the arms as this began
 var _in := 0.0                ## 0 .. 1: they have come from there
 var _clock := 0.0
-var _off := Vector3.ZERO      ## how far short of its place the hand stopped, last frame
+var _off := Vector3.ZERO      ## how far short of its place the hand stops
 # the mug
 var _handle := Vector3.ZERO
 var _rim := Vector2.ZERO      ## its radius and height
@@ -71,6 +72,7 @@ func _init(guest: Guest, model: Node3D, is_mug: bool) -> void:
 	g.eat = {"bite": 0, "curl": 0.15}
 	g.hand_side = signf(g.person.to_local((g.arms[1] as Node3D).global_position).x)
 	_rate = randf_range(1.6, 2.1)
+	_find_belly()
 	if mug:
 		_measure_mug()
 		_plan = [["take", 0.8, "lap"], ["lift", randf_range(0.8, 1.0), "low"], ["raise", 0.8, "blow"], ["blow", randf_range(1.2, 1.6), "blow"]]
@@ -326,7 +328,7 @@ func _hold(dt: float) -> void:
 		x.origin += from.lerp(_front(_up() * -0.02 * w + _side() * lerpf(-0.04, 0.10, w), 0.05 + 0.03 * away) + _up() * lerpf(0.06, -0.10, w), on) - from
 	var sh := (g.arms[1] as Node3D).global_position   # short arms do not get down to the lap: it is held out to them
 	var far := x * _grip() - sh
-	x.origin += far.limit_length(g._hand_at(0.0, _palm(), (g.elbows[1] as Node3D).position).length() * g.scale.y * 0.93) - far
+	x.origin += far.limit_length(_reach()) - far
 	var a := _follow(x, dt)
 	var grip := x * _grip()
 	var out := 0.0   # 1: the hand is not on it
@@ -335,13 +337,14 @@ func _hold(dt: float) -> void:
 	elif step_ == "rest":
 		out = _e(t / long)
 	g.reach_held(1, grip, _palm(), a.x, a.y)
+	_off = (g.elbows[1] as Node3D).to_global(_palm()) - grip
 	_last = [(g.arms[1] as Node3D).quaternion, (g.elbows[1] as Node3D).quaternion]
 	if out > 0.0:
 		var held := g._arm_pose()
 		g.elbow_side = 0.45
 		if step_ == "rest":
 			(g.elbows[1] as Node3D).rotation = Vector3.ZERO
-			g.reach_arm(1, g._on_thigh(1))
+			g.reach_arm(1, _rest(1))
 			g.elbow_side = 0.75
 			g._ease_arms(held, out)
 		else:
@@ -350,7 +353,7 @@ func _hold(dt: float) -> void:
 	# the other hand rests on its thigh, or on the basket there
 	var was := g._arm_pose()
 	g.elbow_side = 0.45
-	g.reach_arm(0, g.torso.to_global(g.face._want("basket", _clock)) if g.carry_at == "lap" else g._on_thigh(0))
+	g.reach_arm(0, g.torso.to_global(g.face._want("basket", _clock)) if g.carry_at == "lap" else _rest(0))
 	g.elbow_side = 0.75
 	if _in < 1.0:
 		var rest := [(g.arms[0] as Node3D).quaternion, (g.elbows[0] as Node3D).quaternion]
@@ -361,8 +364,9 @@ func _hold(dt: float) -> void:
 	if _gone:
 		return
 	# and the thing is where the hand got to, not where it was asked to
-	_off = (g.elbows[1] as Node3D).to_global(_palm()) - x * _grip() if out == 0.0 else _off.lerp(Vector3.ZERO, 1.0 - exp(-dt * 8.0))
 	x.origin += _off
+	if g.seat == 3 and step_ == "take":   # it lies on the table until the fingers are round it
+		x.origin -= _up() * maxf(0.0, (x.origin - g.global_position).dot(_up()) - TABLE) * (1.0 - _e((t / long - 0.55) / 0.45))
 	_draw(x)
 	if mug and step_ == "rest" and t > long * 0.55:   # cleared away
 		for m in it.find_children("*", "GeometryInstance3D", true, false):
@@ -430,6 +434,25 @@ func _grip() -> Vector3:
 	return _handle * SIZE if mug else Vector3(-sin(_turn), 0.0, cos(_turn)) * _held * SIZE + Vector3(0, 0.0065 * SIZE, 0)
 
 
+## How far from the shoulder the hand gets with the arm not quite straight.
+func _reach() -> float:
+	return g._hand_at(0.0, _palm(), (g.elbows[1] as Node3D).position).length() * g.scale.y * 0.93
+
+
+## Where hand `i` is when it has nothing to do.
+func _rest(i: int) -> Vector3:
+	return g._on_thigh(i) if _belly.is_empty() else (g.torso as Node3D).to_global(_belly[i])
+
+
+## A belly so big that the thighs are inside it: the hands stay where they lay on it as this began.
+func _find_belly() -> void:
+	var t_ := g.torso as Node3D
+	var p := t_.to_local(g._on_thigh(1))
+	if g.skin.clear(p).z - p.z > 0.1:
+		for i in 2:
+			_belly.append(t_.to_local((g.elbows[i] as Node3D).to_global(g.hand_offs[i])))
+
+
 ## At the table: as high as a hand under it needs.
 func _over(p: Vector3) -> Vector3:
 	if g.seat != 3:
@@ -442,12 +465,15 @@ func _lap(half: float) -> Vector3:
 	if g.seat == 3:
 		return _over(_front(_side() * 0.05 - _up() * 0.3, 0.10 + (_rim.x * SIZE if mug else 0.0)))
 	var hr: float = g.skin.body.get("hand_r", 0.05)
+	if not _belly.is_empty():   # beside the hand there
+		var b: Vector3 = _belly[1]
+		b.x -= signf(b.x) * half
+		return (g.torso as Node3D).to_global(Vector3(b.x, b.y, maxf(b.z, g.skin.clear(b).z - hr * 0.75 + half)))
 	var th := g._on_thigh(1) - _up() * hr * 0.75
 	var l := (g.torso as Node3D).to_local(th + _up() * 0.05)
 	var belly := (g.torso as Node3D).to_global(Vector3(0, l.y, g.skin.clear(Vector3(0, l.y, 0)).z - hr * 0.75))
 	var out := (belly - g.global_position).dot(_fwd()) + half + 0.01
-	var fat := clampf((out - (th - g.global_position).dot(_fwd())) * 0.7, 0.0, 0.1)   # round a big belly, not through it
-	var mid := g.global_position + _up() * (th - g.global_position).dot(_up()) + _side() * (0.03 + fat)
+	var mid := g.global_position + _up() * (th - g.global_position).dot(_up()) + _side() * 0.03
 	return mid + _fwd() * maxf((th - g.global_position).dot(_fwd()), out)
 
 

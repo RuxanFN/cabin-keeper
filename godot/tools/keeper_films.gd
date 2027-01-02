@@ -269,10 +269,9 @@ func _station_film() -> void:
 	await stand(to.call("police_counter", 0.05), to.call("police_clerk", 1.4), 3.0)
 	var tut := get_tree().get_first_node_in_group("tutorial")
 	print("STATION list %s, prompt '%s'" % [tut.list.map(func(r): return [r.key, r.done.call()]), player._target.label.call() if player._target and player._target.get("label") is Callable else player._target])
-	for s in get_tree().root.find_children("*", "Shop", true, false):
-		if s.kind == "police":
-			print("STATION shop prompt '%s' clerk %s" % [s.prompt_for(player), s.clerk])
-			s.interact(player)
+	var s: Node = player._target
+	print("STATION shop prompt '%s' clerk %s" % [s.prompt_for(player), s.clerk])
+	s.interact(player)
 	await _talk(get_tree().get_first_node_in_group("guests_mgr"))
 	await wait(3.0)
 	print("STATION moss '%s' list %s" % [StoryPhone.stage(), tut.list.map(func(r): return r.key)])
