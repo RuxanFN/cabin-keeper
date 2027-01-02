@@ -12,7 +12,7 @@ extends RoadPeople
 ##   brokencar  a wagon broken down on the pass's first pull-out, hazards blinking, its driver waving you down
 ## Stop the car near the woodcutter, the carrier, a seller or the stranded driver and they turn, wave and say a line (once a drive),
 ## like road_people.gd's skiers. Built from RoadPeople (its person, pose and say helpers); nothing here has colliders.
-## The snowplow is road_traffic.gd's. mountain_road.gd adds this (`RoadLife.add_to`); world.gd runs `check` at the end of --road --check.
+## mountain_road.gd adds this (`RoadLife.add_to`); world.gd runs `check` at the end of --road --check.
 
 const SIDE := preload("res://assets/models/roadside.glb")
 const NEAR := 170.0          ## spawn a spot's people when the car (or the keeper) is this close
@@ -580,8 +580,6 @@ func _check_life() -> String:
 		return "life: the woodcutter split only %d rounds in 30 s" % splits
 	if boxes.size() < 4:
 		return "life: the carrier reached only %d of the 4 mailboxes" % boxes.size()
-	if not road.traffic.cars.any(func(c): return c.get("plow", false)):
-		return "life: no snowplow among the oncoming cars"
 	var fd: Dictionary = spots.filter(func(s): return s.kind == "feeder")[0]
 	var at: Vector3 = global_transform * fd.xf.origin
 	life_tick(0.1, at + Vector3(4, 0, 0), false, true)

@@ -24,7 +24,7 @@ var MIGRATIONS: Array[Callable] = [
 ]
 
 const SETTINGS_DEF := {"master_vol": 1.0, "music": 0.55, "amb": 0.8, "sfx": 0.8, "menu_vol": 0.85, "sens": 1.0, "fov": 68.0, "bob": 1.0, "calm": false, "tap_run": false, "tap_pour": false, "tap_reel": false, "snow": 1.0, "hudOff": false, "gfx": 2,
-	"bright": 1.0, "invY": false, "vsync": true, "fps": 0, "slot": 1, "full": false, "res": Vector2i.ZERO, "keys": {}, "stick": 1.0, "rumble": true, "text": 0, "hud": 1.0, "gentle": false, "helper": true, "car_keys": false, "menu_song": "",   ## 2.0 extras: changed keys (Keys.bind), stick speed, rumble, fullscreen and the resolution (Quality.window; zero until one is picked), gentle mode (guests wait four times as long, Guest.update_needs), brightness, inverted look, vsync, frame cap (Quality.FPS index), save slot, text size (PixelUi.TEXT_SIZES index), HUD size (PixelHud.zoom), the song the menu last opened with (Sfx.menu_songs)
+	"bright": 1.0, "invY": false, "vsync": true, "fps": 0, "slot": 1, "full": false, "res": Vector2i.ZERO, "keys": {}, "stick": 1.0, "rumble": true, "text": 0, "hud": 0.75, "hud75": true, "gentle": false, "helper": true, "car_keys": false, "menu_song": "",   ## 2.0 extras: changed keys (Keys.bind), stick speed, rumble, fullscreen and the resolution (Quality.window; zero until one is picked), gentle mode (guests wait four times as long, Guest.update_needs), brightness, inverted look, vsync, frame cap (Quality.FPS index), save slot, text size (PixelUi.TEXT_SIZES index), HUD size (PixelHud.zoom; `hud75`: the file is from after 75% became the default), the song the menu last opened with (Sfx.menu_songs)
 	"fps_show": false, "q_scale": -1.0, "q_shadow": -1, "q_gi": -1, "q_ssao": -1, "q_ssil": -1, "q_ssr": -1, "q_fog": -1, "q_aa": -1, "q_tex": 1, "q_lod": -1, "q_crowd": -1}   ## per-effect graphics (Quality.ITEMS), -1 follows the preset; Med textures at first, as High ones fill an 8 GB card
 const SLOTS := 3          ## runs, each saving itself as you play
 const KEPT := 6           ## saves you make yourself (pause menu, Save game), which nothing else writes over
@@ -355,6 +355,8 @@ func load_settings() -> void:
 		return
 	for k in SETTINGS_DEF:
 		settings[k] = cf.get_value("settings", k, SETTINGS_DEF[k])
+	if not cf.has_section_key("settings", "hud75") and settings.hud == 1.0:   # the old default, not a choice (Kevin, 2027-01-02: 100% is too big)
+		settings.hud = SETTINGS_DEF.hud
 	if not Boot.is_curtain():
 		Quality.window()
 		Quality.display()

@@ -3,7 +3,7 @@ extends Node
 ## with the wheels spinning at road speed; full lock at speed leans the body, the tail slides a little at most and it never
 ## spins or tips; a hard stop dips the nose. Then the car's parts (PR 147): the hood opens and blocks driving, lights
 ## follow the weather, the wipers clear snow off the glass, crates go in the bed and come out, the name fits the
-## plate, the horn sends an animal off the road, a stall and a flat are each fixed with the timing bar, the radio
+## plate, a stall and a flat are each fixed with the timing bar, the radio
 ## cycles to off, and a frozen door gives on the second try. Called by main.gd after the sky check; run() returns "" or
 ## why it failed.
 
@@ -687,20 +687,8 @@ func _parts_run(rider: Node3D) -> String:
 			return "the plate reads '%s', %.2f m wide" % [l.text, wpx]
 	if parts._plates.size() != 2:
 		return "%d number plates carry the name" % parts._plates.size()
-	# the horn: one animal waiting at the verge stays and watches, one in the road trots off
-	var wild := RoadWildlife.new()
-	add_child(wild)
-	wild.add_to_group("road_wildlife")
-	for st in ["wait", "walk"]:
-		var a := Node3D.new()
-		wild.add_child(a)
-		a.global_position = _car.global_position + Vector3(0, 0, -15)
-		wild.events.append({"s": 0.0, "kind": "deer", "side": 1.0, "state": st, "node": a, "lat": 0.0, "ph": 0.0, "frozen": true})
+	# the horn: tapped it toots and stops; held it sounds on past the end of its recording, until H comes up
 	trip.honk()
-	if wild.events[0].state != "watch" or wild.events[1].state != "away":
-		return "after the horn the animals were '%s' and '%s'" % [wild.events[0].state, wild.events[1].state]
-	wild.queue_free()
-	# tapped it toots and stops; held it sounds on past the end of its recording, until H comes up
 	await _secs(1.0)
 	if trip.horn.playing:
 		return "the horn stuck on after a toot"

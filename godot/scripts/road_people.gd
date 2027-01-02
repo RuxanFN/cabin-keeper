@@ -1,7 +1,6 @@
 class_name RoadPeople
 extends Node3D
-## People along the drive, a different few each day (DriveSeed), spawned ahead of the car by distance along the road like
-## road_wildlife.gd's animals: a cross-country skier kicking and gliding along the verge, a resident walking a husky on a leash, and on
+## People along the drive, a different few each day (DriveSeed), spawned ahead of the car by distance along the road: a cross-country skier kicking and gliding along the verge, a resident walking a husky on a leash, and on
 ## most days (until 10 PM) two or three kids sledding down a packed-snow hill between the homes on the way into town. They keep
 ## past the plowed bank (VERGE) and have no colliders, so nothing is ever hit. Stop the car beside one (slower than DriveCar.EXIT_SPEED)
 ## and they stop, turn, wave and say one short line (Conversations.start_voice), once a drive each.
@@ -33,7 +32,7 @@ const KIDS := ["Pip", "Tilly", "Finn", "Ada", "Bo", "Wren"]
 const DOGS := ["Juniper", "Pepper", "Nanook", "Clover", "Maple"]
 const LINES := {
 	"skier": ["Perfect glide tonight. The snow's like sugar.", "Out to the lookout and back. Best loop in the hills.",
-		"Evening! Mind the hare by the bridge, he's bold.", "Wax for minus eight and it's minus twelve. Still flying!"],
+		"Evening! Mind the bridge, the boards are slick.", "Wax for minus eight and it's minus twelve. Still flying!"],
 	"walker": ["Say hello, %s! She thinks every car brings treats.", "Evening! %s and I do this loop every night, snow or not.",
 		"%s found a fox track. We're not following it. Probably.", "Don't mind %s, she just wants to see who's driving."],
 	"kids": ["Watch me go! I'm faster than my brother!", "Mom says one more run. That was three runs ago.",
@@ -50,7 +49,7 @@ var _car_pos = Vector3(0, -1000, 0)
 var _checked = null
 
 
-## Build it and add it to the road zone (mountain_road.gd, on the zone's worker thread, after the wildlife).
+## Build it and add it to the road zone (mountain_road.gd, on the zone's worker thread).
 static func add_to(road_: Node3D) -> void:
 	var p = RoadPeople.new()
 	p.name = "People"
@@ -63,9 +62,7 @@ func setup(road_: Node3D) -> void:
 	var rng = DriveSeed.rng("people")
 	if rng.randf() < 0.75:
 		_build_hill(rng)
-	var taken: Array = [232.0, 456.0, 510.0]   # the hare's beat, the gate on the way into town and its homes (town_way.gd)
-	for w in road.wildlife.events:
-		taken.append(w.s)
+	var taken: Array = [456.0, 510.0]   # the gate on the way into town and its homes (town_way.gd)
 	var want = rng.randi_range(1, 3)
 	var tries = 0
 	while events.size() < want and tries < 80:
@@ -152,6 +149,9 @@ func _route_ok(s: float, side: float) -> bool:
 		var c: Vector3 = road.path[_seg(s + k)[0]]
 		var h = _ground(g.x, g.z)
 		if is_nan(h) or not road.scatter.walkable(g.x, g.z) or road.scatter.probe.slope(g.x, g.z) > 0.45 or absf(h - c.y) > 1.6:
+			return false
+	for k in range(-int(ROUTE) - 1, int(ROUTE) + 2):   # a lump of snow under one foot lifts the other (and its ski) off the ground
+		if absf(_at(s + k, side * (VERGE + 0.3)).y - _at(s + k, side * (VERGE - 0.3)).y) > 0.3:
 			return false
 	return true
 
@@ -679,7 +679,7 @@ func _dog(e: Dictionary, dt: float, go: bool) -> void:
 	var yaw = atan2(fwd.x, fwd.z) if go else atan2(_car_pos.x - p.x, _car_pos.z - p.z)
 	d.rotation.y = lerp_angle(d.rotation.y, yaw, 1.0 - pow(0.02, dt)) if dt > 0.0 else yaw
 	d.position = p
-	road.wildlife._gait(u, dt, vel)
+	dog_gait(u, dt, vel)
 	var head: Node3D = u.head
 	var sniffing: bool = go and e.sniff < 0.0
 	head.rotation.x = lerpf(head.rotation.x, 0.55 if sniffing else head.rotation.x, 1.0 - pow(0.01, dt))
@@ -1042,3 +1042,26 @@ func _check() -> String:
 	if sk.state != "go":
 		return "the skier did not set off again when the car drove on"
 	return ""
+
+
+## A four-legged walk locked to the dog's speed (porch_visitors.gd quad_gait, without the prints): each leg is planted half its cycle
+## while the hip swings the foot back under the body at the body's own speed, so no foot slides, then swings forward.
+static func dog_gait(u: Dictionary, dt: float, vel: float) -> void:
+	var amp := smoothstep(0.0, 0.3, vel)
+	var f := 0.9 + vel * 0.45
+	var leg: float = u.leg
+	var sin_a := clampf(vel / (2.0 * f) / (2.0 * leg), 0.0, 0.55)
+	var a := asin(sin_a)
+	u.ph += dt * TAU * f * (1.0 if vel > 0.0 else 0.0)
+	var offs := [0.0, PI, PI + 0.5, 0.5]
+	for i in 4:
+		var w := atan2(sin(u.ph + offs[i]), cos(u.ph + offs[i]))
+		var planted := absf(w) <= PI / 2.0
+		var hip := asin(clampf(w / (PI / 2.0) * sin_a, -1.0, 1.0)) if planted else a * cos(w - signf(w) * PI / 2.0) * signf(w)
+		var lift := 0.0 if planted else sin((absf(w) - PI / 2.0) * 2.0)
+		var l: Node3D = u.legs[i]
+		l.rotation.x = hip * amp
+		l.scale.y = 1.0 - lift * 0.07 * amp
+	var body: Node3D = u.body
+	body.position.y = -leg * (1.0 - cos(a)) * 0.5 * amp + absf(cos(u.ph)) * 0.012 * amp
+	(u.head as Node3D).rotation.x = sin(u.ph * 2.0) * 0.04 * amp

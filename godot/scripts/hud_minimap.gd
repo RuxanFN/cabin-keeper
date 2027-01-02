@@ -132,7 +132,7 @@ func _lay_out() -> void:
 	var p := PixelUi.px()
 	if _sig != PixelHud.sizes():
 		_sig = PixelHud.sizes()
-		_vp.size = Vector2i.ONE * FACE * PixelHud.pixel() * FINE
+		_vp.size = Vector2i.ONE * roundi(FACE * PixelHud.pixel() * FINE)
 		$Face.position = Vector2(6, 9) * p
 		$Face.size = Vector2(FACE, FACE) * p
 		size = Vector2(RIM, RIM + 4 + 11) * p   # the line under it always has its place, so the map never jumps

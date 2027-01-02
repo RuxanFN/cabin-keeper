@@ -1,7 +1,7 @@
 class_name TrafficMotor
 extends AudioStreamPlayer3D
 ## Each model has its own recording. Keep the same tuning for this car's horn and doors.
-const TONE := {"sedan": 1.0, "hatch": 1.15, "wagon": 0.94, "pickup": 0.85, "taxi": 1.06, "plow": 0.78}
+const TONE := {"sedan": 1.0, "hatch": 1.15, "wagon": 0.94, "pickup": 0.85, "taxi": 1.06}
 var tone: float
 
 

@@ -57,7 +57,7 @@ func run(host: Node, player: Node3D) -> String:
 		for i in int(Sfx.index[name]):
 			if not load(Sfx.file(name, i)) is AudioStream:
 				return "audio: %s_%d does not load" % [name, i]
-	for kind in ["sedan", "wagon", "pickup", "hatch", "taxi", "plow"]:
+	for kind in ["sedan", "wagon", "pickup", "hatch", "taxi"]:
 		var motor := TrafficMotor.new(kind)
 		var clip := motor.stream as AudioStreamWAV
 		motor.rev(0.0, 7.0)
