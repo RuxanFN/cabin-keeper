@@ -315,7 +315,7 @@ static func warm_ahead() -> void:
 		for batch: Array in [[looks.pop_back()], looks]:   # the first alone: it makes the textures they all share
 			_job = Job.start(func(i: int) -> void:
 				if not _leaving:
-					Guest.warm(batch[i]), batch.size(), maxi(1, OS.get_processor_count() - 4))   # not all: the inn and the road are built on these threads too
+					Guest.warm(batch[i]), batch.size(), maxi(1, OS.get_processor_count() / 2))   # not all: the inn and the road are built beside them, and the sound needs its turn (static_batch.gd _most)
 			while not Job.done(_job):
 				await tree.process_frame
 				if _leaving or run != _run:

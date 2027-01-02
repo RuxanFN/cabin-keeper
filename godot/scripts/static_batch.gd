@@ -238,6 +238,7 @@ const CAST_BIG := 12000 ## triangles: a mesh with more throws its shadow as a si
 var _casts := {}        ## piece -> [its shadow's mesh, [[mesh node, its transform in the piece, mesh]]]
 var _cast_at := 0
 var _jobs: Array[int] = []   ## the threads that add the shadows up
+static var _most := maxi(1, OS.get_processor_count() / 4)   ## of them at once: a hundred side by side left the sound no turn, and it tore into loud static (Kevin, 2027-01-01)
 var cast_saved := 0
 
 ## A shadow has no colours: all that is still in `piece` and solid throws it as one mesh, whatever it is made of. House by house and material by
@@ -295,6 +296,8 @@ func _cast_start(todo: Dictionary) -> void:
 		while not g.left.is_empty():
 			RenderingServer.call_on_render_thread(_gather.bind(g, _budget * 4, joined.emit))
 			slowest = maxf(slowest, await joined)
+		while _jobs.filter(func(j): return not Job.done(j)).size() >= _most:
+			await get_tree().process_frame
 		g.task = Job.start(_add_up.bind(g))
 		_jobs.append(g.task)
 		todo[k] = g
