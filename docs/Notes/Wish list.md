@@ -48,10 +48,6 @@ Christian played `play/jan1` (the merged test build). Split over twelve chats in
 - [ ] The coins you pay with do not teleport into his hand: he sweeps them up
 - [ ] The snow modelled along the sides of the roads does not match the real roadside snow's colour
 
-### B3 windows, doors and light
-- [ ] `--check --only player` fails on the merged build: a right arm is about 1 cm longer than a real one, twice, around the car parking. Probably getting into or out of the car (`car_climb.gd`), not proven
-- [ ] It is obvious when you have mail (a line in the ledger, or the like)
-
 ### C2 firewood and trees
 - [ ] Logs carry over from night to night exactly as they were. None added, none taken away
 - [ ] A stack of firewood is 20 at most

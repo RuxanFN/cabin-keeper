@@ -318,13 +318,17 @@ func park(k: int) -> GuestCar:
 # ---------------------------------------------------------------- the mail
 
 ## A letter is waiting: from a guest who stayed (`g.mail`, MorningTally._letter), or one of MAIL.
-func has_mail() -> bool:
-	return not GameState.g.get("mail", []).is_empty() or _post_due()
+static func has_mail() -> bool:
+	return mail_on(int(GameState.g.get("night", 1)))
+
+
+## On night `night`: the ledger asks for the one to come (morning_screen.gd).
+static func mail_on(night: int) -> bool:
+	return not GameState.g.get("mail", []).is_empty() or _post_due(night)
 
 
 ## One of MAIL every other night from the second, until it is read.
-func _post_due() -> bool:
-	var night := int(GameState.g.get("night", 1))
+static func _post_due(night: int) -> bool:
 	return night >= 2 and night % 2 == 0 and int(GameState.g.get("mailRead", 0)) < night
 
 
@@ -517,7 +521,9 @@ func _check_mail() -> String:
 	while has_mail() and got.size() < 9:
 		got.append(take_mail())
 	var bad := ""
-	if got.size() != 4 or got[0][1] != ["coins"] or got[0][2] != 4 or got[3][0] != MAIL[1][0]:
+	if mail_on(4) or not mail_on(6) or mail_on(7):
+		bad = "with its box read on night 4 the ledger has mail wrong for the nights to come"
+	elif got.size() != 4 or got[0][1] != ["coins"] or got[0][2] != 4 or got[3][0] != MAIL[1][0]:
 		bad = "the mailbox gave %s" % [got]
 	elif Pantry.of("potato") != stock + 2 or g.postcards.size() != cards + 1:
 		bad = "a letter's parcel or postcard went missing"

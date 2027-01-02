@@ -412,7 +412,8 @@ func show_tally(t: Dictionary) -> void:
 	if not t.plan.is_empty():
 		_section("Tonight")
 		_tonight(t.plan)
-	if not t.story.is_empty() or t.letter != "" or not t.news.is_empty():
+	var mail: bool = t.letter == "" and Driveway.mail_on(int(t.night) + 1)
+	if not t.story.is_empty() or t.letter != "" or mail or not t.news.is_empty():
 		_to = _left if t.rows.size() <= 2 else _right   # where there is room
 		_section("News")
 		if not t.story.is_empty():
@@ -420,7 +421,9 @@ func show_tally(t: Dictionary) -> void:
 			if t.story.gift != "":
 				_entry("basket", "%s: %s" % [t.story.gift, t.story.effect])
 		if t.letter != "":
-			_entry("letter", "Letter from %s in the mailbox." % t.letter)
+			_entry("letter", "Letter from %s in the mailbox by the gate." % t.letter)
+		elif mail:
+			_entry("letter", "You have mail in the box by the gate.")
 		for n in t.news:
 			_entry(LEAD.get(n[0], "book"), n[1])
 	var delay := _stamp()
