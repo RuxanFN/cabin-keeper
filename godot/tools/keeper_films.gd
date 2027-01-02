@@ -976,3 +976,61 @@ func _bench_film() -> void:
 		_rec = "bench_%s_" % v[0]
 		await wait(1.5)
 	_rec = ""
+
+
+const SNACKS := [["chef", "choc", 0, -0.55], ["girl", "sugar", 1, 0.5], ["santa", "snick", 2, 0.45], ["granddaughter", "ginger", 3, -0.5],
+	["countrygirl", "cocoa", 1, 0.5], ["santa", "cocoa", 0, -0.55], ["theo", "coffee", 2, 0.2], ["chef", "cider", 3, 0.9]]
+
+## A cookie of every kind and the drinks, close up, by several bodies in several seats (guest_snack.gd). `--snacks 0,3`: only those.
+func _snack_film() -> void:
+	var args := OS.get_cmdline_user_args()
+	var a := await _night(7)
+	var gs: Guests = a[1]
+	gs.clear_guests()
+	for l in get_tree().root.find_children("*", "CanvasLayer", true, false):
+		l.visible = false
+	var cam := Camera3D.new()
+	cam.fov = 38
+	inn.add_child(cam)
+	var pick: Array = Array(args[args.find("--snacks") + 1].split(",")) if "--snacks" in args else []
+	for i in SNACKS.size():
+		if not pick.is_empty() and not str(i) in pick:
+			continue
+		var s: Array = SNACKS[i]
+		var d := gs.generic_guest()
+		d.look = {"tripo": s[0]}
+		d.carry = null
+		d["trait"] = ""
+		var g := gs.add_guest(d, s[2])
+		g.needs = {"food": {"t": 999.0, "max": 999.0, "done": false, "failed": false}}
+		g.visible = true
+		var seat: Dictionary = gs.seat(s[2])
+		g.position = Vector3(seat.p.x, 0.02, seat.p.z)
+		g.rotation.y = seat.ry
+		g.state = "sitting"
+		g.pose_sit(true, seat.h)
+		await wait(1.5)
+		var face: Vector3 = inn.to_local((g.head as Node3D).to_global(g.mouth_off))
+		var b := Basis(Vector3.UP, g.rotation.y)
+		cam.position = face + b * Vector3(s[3], 0.02, 0.95)
+		cam.look_at(inn.to_global(face + Vector3(0, -0.16, 0)))
+		cam.make_current()
+		await wait(0.3)
+		_n = 0
+		_rec = "k%d" % i
+		if s[1] in ["coffee", "cider"]:
+			g._serve({"k": "mug", "item": s[1]})
+		elif s[1] == "cocoa":
+			g._serve({"k": "mug", "item": "Item_mug", "mallows": 3})
+		else:
+			g._serve({"k": "cookie", "item": "Item_cookie_" + s[1]})
+		var was := ""
+		while g.having != null:
+			if g.having.step_ != was:
+				was = g.having.step_
+				print("SNACK %d %s frame %d %s" % [i, s[0], _n, was])
+			await get_tree().process_frame
+		await wait(1.0)
+		_rec = ""
+		gs.clear_guests()
+	cam.queue_free()
