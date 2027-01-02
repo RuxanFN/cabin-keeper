@@ -215,6 +215,7 @@ const ROAD_VIEWS := {   # name -> [eye (x, z), look-at (x, z)] in the road's own
 	"cut_behind2": [Vector2(-2, 122), Vector2(8, 112)],
 	"cut_behind3": [Vector2(-8, 92), Vector2(4, 100)],
 	"cut_end": [Vector2(20, 124), Vector2(27, 152)],
+	"village_river": [Vector2(108.7, 157.2), Vector2(137.5, 142.8)],   # the fishing village's river from its bank, the lamps and windows in it
 	"maple_ave": [Vector2(98, 462), Vector2(98, 540)],     # the maples lining the way into Maplewood Falls
 	"maple_close": [Vector2(103, 500), Vector2(99, 512)],
 	"cut_stop": [Vector2(30, 138), Vector2(20, 154)],
@@ -466,8 +467,13 @@ func run() -> void:
 			var eye := w.road.to_global(Vector3(e2.x, _ground(w, w.road.to_global(Vector3(e2.x, 0, e2.y))) + up, e2.y))
 			var look := w.road.to_global(Vector3(l2.x, _ground(w, w.road.to_global(Vector3(l2.x, 0, l2.y))) + 0.8, l2.y))
 			cam.look_at_from_position(eye, look, Vector3.UP)
-			for i in 30:
+			var rv := get_viewport().get_viewport_rid()
+			RenderingServer.viewport_set_measure_render_time(rv, true)
+			var gpu := 0.0
+			for i in 60:
 				await get_tree().process_frame
+				if i >= 30:
+					gpu += RenderingServer.viewport_get_measured_render_time_gpu(rv) / 30.0
 			var rp := "%s/road_%s_%d.png" % [dir, k, int(h)]
 			for px in OS.get_environment("QA_PICK").split(";", false):   # debugging: what lies under these pixels, in road space
 				var xy := px.split(",")
@@ -477,7 +483,7 @@ func run() -> void:
 				if hit:
 					print("QA PICK ", px, " ", hit.collider.name, " road ", w.road.to_local(hit.position))
 			get_viewport().get_texture().get_image().save_png(rp)
-			print("QA TOWN saved ", rp)
+			print("QA TOWN saved %s, render gpu %.2f ms" % [rp, gpu])
 		if "signs" in OS.get_environment(ONLY_ENV).split(","):   # every road sign (build_road_signs.py), its front and its back
 			for n in w.road.find_children("SignAt_*", "Node3D", true, false):
 				for side in ["front", "back"]:
