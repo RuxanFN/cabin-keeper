@@ -161,6 +161,7 @@ def horseshoe(ctr, L, which, tag, a0, a1):
     """The pass's and the mine's: a low skirt of snow where the old range stood, and the peaks on it."""
     R = L[0][2]; X, Z, r, a = polar(ctr, a0, a1, 62 if tag == 'M' else 78, R + 95, 2.2); o = old(which, X, Z); g = old('g', X, Z); g = np.where(np.isnan(g), np.nanmedian(g), g)
     lot = float(old('g', np.array([[ctr[0]]]), np.array([[ctr[1]]]))[0, 0]); b = np.fmax(g, lot - 6) if tag == 'M' else g; lo = sm(-1, 1.5, r - (R - 42)) * sm(R + 95, R + 55, r) * sm(a.min(), a.min() + .22, a) * sm(a.max(), a.max() - .22, a)
+    if tag == 'Q': lo = lo * sm(SITES['mine']['r'] + 4, SITES['mine']['r'] + 40, np.hypot(X - MINE[0], Z - MINE[1]))   # its north end reaches the mine's lot: stay under that, or it is a snow dome over the yard
     Y = b + (9 + 5 * noise(X / 30, Z / 30, 8)) * lo * sm(R - 22, R + 8, r) - 6 * (1 - sm(R - 26, R - 16, r) * lo); ground('Vista_ridge' + tag, X, Z, Y, False, 9000)
     for kind, an, R_, H, fl in L:
         t = math.radians(an); x, z = ctr[0] + math.sin(t) * R_, ctr[1] + math.cos(t) * R_; s = np.array([[x + dx for dx in (-15, 0, 15)] for dz in (-15, 0, 15)]); y = np.nanmin(old('g', s, np.array([[z + dz] * 3 for dz in (-15, 0, 15)]))); y = lot - 6 if np.isnan(y) else max(y, lot - 8) if tag == 'M' else y
