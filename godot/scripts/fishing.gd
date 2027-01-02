@@ -494,7 +494,6 @@ func land() -> void:
 	g.fish.caught[k] = int(g.fish.caught.get(k, 0)) + 1
 	if k == "golden":
 		g.fish["golden"] = int(g.fish.get("golden", 0)) + 1
-	(GameState.n.get("fishTonight", []) as Array).append(k) if GameState.n.has("fishTonight") else GameState.n.set("fishTonight", [k])
 	# TODO(PR 12): Quests.event("fish", {"k": k}) once scripts/quests.gd is on this branch.
 	var first: bool = g.fish.caught[k] == 1
 	_haul(k)
