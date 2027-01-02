@@ -38,18 +38,6 @@ Christian played `play/jan1` (the merged test build). Split over twelve chats in
 - [ ] Holding cookies must not fill your hands: you can cook, serve and carry on with them
 - [ ] Anything that can burn: a burning sound and a little smoke, never overwhelming
 
-### B2 shopping and driving
-- [ ] The taxi cutscene: no fades to black between the views, a sharp cut straight to the next one (Christian, 2027-01-01: the fades give a headache)
-- [ ] The car is sometimes stuck when you get in to go shopping, and only "unstuck" frees it
-- [ ] A route is set on the minimap by itself when you have to go to the grocery, and again for the way home. From now on: any quest that sends you somewhere a route can lead sets it
-- [ ] A new recipe from the upgrades has to be stocked: you go and buy its ingredients
-- [ ] Never show ingredients on the shelf that you do not have. Never
-- [ ] Things taken from the pantry by mistake can be put back
-- [ ] "Your hands are full" with only about four things on you: fix
-- [ ] The cashier is a little faster
-- [ ] The coins you pay with do not teleport into his hand: he sweeps them up
-- [ ] The snow modelled along the sides of the roads does not match the real roadside snow's colour
-
 ### C2 firewood and trees
 - [ ] Logs carry over from night to night exactly as they were. None added, none taken away
 - [ ] A stack of firewood is 20 at most

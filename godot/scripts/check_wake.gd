@@ -34,10 +34,10 @@ static func _frames(tree: SceneTree, k := 3) -> void:
 
 
 ## Nothing in Pruitt's paper bag goes through a neighbour, the walls or the floor. `half`: half the floor inside, `lean`: how much wider a metre up.
-static func fits(what: String, at: Callable, half: Vector2, lean: float, floor_y: float, wall: float) -> String:
+static func fits(what: String, at: Callable, half: Vector2, lean: float, floor_y: float, wall: float, kinds := ShopBasket.LIST) -> String:
 	var B := {}
 	var why := ""
-	for k in ShopBasket.LIST:
+	for k in kinds:
 		var o := ShopBasket.thing(k)
 		var box := AABB()
 		var first := true
@@ -175,7 +175,11 @@ static func _run(tree: SceneTree, inn: Node3D, player: Node3D) -> String:
 		return dirt
 	var fit := await _rolls(tree, inn)
 	if fit == "":
-		fit = fits("the paper bag", ShopBasket.in_bag, Vector2(0.131, 0.086), 0.02, 0.007, 0.26)
+		var all: Array = ShopBasket.PACK
+		for m in 1 << all.size():   # every bag there can be
+			var kinds := all.filter(func(k): return m >> all.find(k) & 1)
+			if fit == "" and kinds.size() == ShopBasket.MOST:
+				fit = fits("the paper bag", ShopBasket.in_bag.bind(kinds), Vector2(0.131, 0.086), 0.02, 0.007, 0.26, kinds)
 	if fit != "":
 		return "wake: " + fit
 	var tut := tree.get_first_node_in_group("tutorial") as Tutorial
@@ -321,7 +325,7 @@ static func _run(tree: SceneTree, inn: Node3D, player: Node3D) -> String:
 	await _reload(tree, inn)
 	Wake.inst.all_for_you()
 	await _frames(tree)
-	if not Wake.JOBS.all(func(j): return Wake.did(j)) or GameState.g.pantry != Pantry.FULL or GameState.g.shelves != null or not GameState.n.open:
+	if not Wake.JOBS.all(func(j): return Wake.did(j)) or Pantry.of("potato") != 3 or Pantry.of("carrot") != 4 or Pantry.of("oats") != 1 or Pantry.of("onion") + Pantry.of("milk") > 0 or GameState.g.shelves != null or not GameState.n.open:
 		return "wake: skipping the night left %s, stock %s, open %s" % [GameState.g.wake, GameState.g.pantry, GameState.n.open]
 	return ""
 

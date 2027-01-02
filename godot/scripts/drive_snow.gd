@@ -105,9 +105,13 @@ func _rebuild() -> void:
 
 # ---------------------------------------------------------------- piling up and clearing
 
+## A force holds until the next physics step: added every frame it was four times as strong at 240 fps, and the wagon stuck fast.
+func _physics_process(dt: float) -> void:
+	_plow(dt)
+
+
 func _process(dt: float) -> void:
 	_fall(dt)
-	_plow(dt)
 	_dig(dt)
 	_rebuild_t += dt
 	if dirty and _rebuild_t > 0.25:

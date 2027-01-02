@@ -312,6 +312,9 @@ func buy(id: String) -> bool:
 	Sfx.play("ledger_sign" if Recipes.RECIPES.has(id) else "upgrade_fit")
 	if Recipes.RECIPES.has(id):
 		GameState.g["recipe"] = id
+		var short := Pantry.missing(id).filter(func(k): return k != "fish")
+		if not short.is_empty():
+			get_tree().call_group("hud", "note", "You need %s for it. Walt sells that in town." % " and ".join(short))
 	GameState.save_game()
 	if inn and inn.get("dress"):
 		inn.dress.refresh()

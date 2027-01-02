@@ -115,13 +115,13 @@ func _go(to: String) -> void:
 		"leave":
 			car.fare = false
 	super(to)
-	if to == "black":
+	if to == "in":
 		_arrived()
 	elif to == "drop":
 		GameState.save_game()
 
 
-## In the dark: the hour is the later one, and the truck stands in its bay.
+## At the cut to the inn: the hour is the later one, and the truck stands in its bay.
 func _arrived() -> void:
 	_clock.visible = false
 	if _film > 0.0:
@@ -237,7 +237,7 @@ static func _ride_home(world_: World, p: CharacterBody3D, truck: VehicleBody3D, 
 	var was := 15.0
 	var shots := {}
 	for _k in 60 * 60:
-		if x.state not in ["board", "off", "tour", "black", "in"]:
+		if x.state not in ["board", "off", "tour", "in"]:
 			break
 		x.step(dt)
 		x.view._process(dt)

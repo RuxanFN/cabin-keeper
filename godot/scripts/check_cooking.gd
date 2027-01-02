@@ -52,6 +52,14 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	bad = _add("carrot")
 	if bad != "":
 		return bad
+	var left := Pantry.of("carrot")   # taken by mistake: back onto its shelf, and in again
+	var back: String = _c.ing_use.carrot[0].prompt_for(_player)
+	_c.ing_use.carrot[0].interact(_player)
+	if back != "E: put back carrot" or n.basket != ["potato"] or n.veg or Pantry.of("carrot") != left + 1:
+		return "'%s' left %s in the basket, %s on the shelf (%d before)" % [back, n.basket, Pantry.of("carrot"), left]
+	bad = _add("carrot")
+	if bad != "":
+		return bad
 	if n.veg != "soup":
 		return "potato and carrot made '%s', not soup" % n.veg
 	await _frames(2)
@@ -524,8 +532,17 @@ func _ladle_and_serve(tier: String) -> String:
 	if not Hands.item_name("bowl").begins_with(want):
 		return "the hotbar calls a %s bowl '%s'" % [tier, Hands.item_name("bowl")]
 	# a full pair of hands: no second ladle, the pot says so
-	if not _c.pot_use.prompt_for(_player).begins_with("Your hands are full"):
-		return "a second bowl was offered to full hands ('%s')" % _c.pot_use.prompt_for(_player)
+	for k in ["cup", "log", "blanket"]:   # four things on you are no full pair of hands
+		n[k] = true
+	var four := _c.hands_full()
+	var spare: Array = n.get("spareBowls", [])
+	n["spareBowls"] = spare + [{}]
+	var said := _c.pot_use.prompt_for(_player)
+	for k in ["cup", "log", "blanket"]:
+		n[k] = false
+	n["spareBowls"] = spare
+	if four or not said.begins_with("Your hands are full"):
+		return "four things are too many: %s; with five the pot says '%s'" % [four, said]
 	_stand(Cooking.POT_AT + Vector3(0.0, -0.4, 0.2))
 	_guest.global_position = _inn.to_global(Cooking.POT_AT + Vector3(0.0, -0.55, 0.9))
 	var gu: Usable = _guest.get_meta("cook_use", null)
