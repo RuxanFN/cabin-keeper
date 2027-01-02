@@ -3,6 +3,7 @@
 // Kevin (2026-12-10): the lanes stay clear, no ice, slush or puddles. Snow lies only along a mountain road's very edge; in
 // town there is none by the kerbs (Christian), only grit.
 #include "res://shaders/water.gdshaderinc"
+#include "res://shaders/clay_snow.gdshaderinc"
 
 uniform sampler2D grain_tex : repeat_enable, filter_linear_mipmap_anisotropic;   // rg slope, b a stone's tone, a height
 uniform sampler2D edge_tex : repeat_disable, filter_linear;                       // metres inside the asphalt's edge / EDGE
@@ -12,7 +13,8 @@ global uniform float ck_cheap;   // 1 on the Low quality preset
 
 const float EDGE = 4.0;
 const float GRAIN = 0.4;   // one over the tile's 2.5 m
-const vec3 SNOW_COL = vec3(0.79, 0.83, 0.90);
+
+varying float v_snow;   // how much of this pixel is snow, for light()
 
 float road_edge(vec2 at) {
 	return texture(edge_tex, (at - edge_rect.xy) / edge_rect.zw).r * EDGE;
@@ -108,13 +110,31 @@ float road_snow(vec2 w, float d, float height, out float damp) {
 	return smoothstep(-0.05, 0.07, reach - d + (0.45 - height) * 0.10);
 }
 
-void lay_snow(vec2 w, float d, float height, inout vec3 alb, inout vec2 slope, inout float rgh) {
+// It is the one snow (snow_core.gdshaderinc), or it stood out white by day and grey by night against the banks beside it (Christian, 2027-01-01).
+// n: the world normal, the road's own slope in it already; glow: for EMISSION.
+void lay_snow(vec3 at_w, float d, float height, vec3 eye, inout vec3 alb, inout vec3 n, inout float rgh, out vec3 glow) {
+	vec2 w = at_w.xz;
 	float damp;
 	float k = road_snow(w, d, height, damp);
+	v_snow = k;
+	glow = vec3(0.0);
 	alb *= 1.0 - 0.28 * damp;
 	rgh = mix(rgh, 0.70, damp * 0.6);
-	vec3 soft = wq_noise(w * 3.0);
-	alb = mix(alb, SNOW_COL * (0.93 + soft.x * 0.12), k);
-	slope = mix(slope, soft.yz * 0.10, k);
-	rgh = mix(rgh, 1.0, k);
+	if (k > 0.0) {
+		vec3 c = vec3(1.0), sn = vec3(0.0, 1.0, 0.0);   // the stones' slope lies under it
+		float r = 1.0;
+		clay_to_snow(1.0, at_w, true, eye, c, sn, r, glow);
+		alb = mix(alb, c, k);
+		n = normalize(mix(n, sn, k));
+		rgh = mix(rgh, r, k);
+		glow *= k;
+	}
+}
+
+void light() {
+	vec3 d, f;
+	float dg;
+	clay_light(NORMAL, VIEW, LIGHT, ALBEDO, ROUGHNESS, 0.0, 0.0256, d, dg, f);   // SPECULAR 0.4
+	DIFFUSE_LIGHT += mix(d * ATTENUATION * LIGHT_COLOR, snow_light(dot(NORMAL, LIGHT), ATTENUATION, LIGHT_COLOR), v_snow);
+	SPECULAR_LIGHT += dg * f * SPECULAR_AMOUNT * ATTENUATION * LIGHT_COLOR * (1.0 - v_snow);
 }

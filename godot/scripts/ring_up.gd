@@ -18,13 +18,14 @@ const X := 0.32                             ## where he stands: the basket at hi
 const TILL := Vector3(1.30, 1.34, -5.2)     ## the register's foot (glb_holes.py moved it here, beside where he bags)
 const POCKET := Vector3(0.40, 1.20, -5.60)  ## his apron's, behind the counter
 const COINS := Vector3(0.60, 1.34, -5.10)     ## in front of the bag, clear of the bell
-const SLOW := 0.75                          ## of the times below: he is in no hurry (Christian, 2026-12-28)
+const SLOW := 1.1                           ## of the times below: a little faster than he was, 0.75 (Christian, 2027-01-01)
 const FLY := 0.70                           ## s a coin is on its way
 const GRAB := 0.75                          ## s until he has your basket by the handle, and ...
 const DOWN := 1.95                          ## ... until it stands under the counter
 const HANDLE := Vector3(0, 0.36, 0)         ## the top of its handle, under his palm
 const PUSHED := 0.1                         ## m the bag goes over to you
 const RIM := 0.33                           ## m over the counter his hand stays above the open bag: he lets go there
+const TIPS := 0.07                          ## m from his palm to where his fingers push the coins along
 const PACE := 0.4                           ## m/s up to the counter
 const OUT := 0.10                           ## m a thing hangs before his palm, for you to see
 ## What Walt says: one of each, never the same twice running.
@@ -34,6 +35,14 @@ const SAYS := {
 	"flour": ["Flour. Mind the corner, it leaks.", "Flour. Baking something?"],
 	"oats": ["Oats. My breakfast for forty years.", "Oats. They'll keep all winter."],
 	"carrots": ["And carrots. Fresh this morning.", "Carrots. The cat won't eat them. I've tried."],
+	"turnip": ["A turnip. Now that's a stew.", "One turnip. They're sweeter after a frost."],
+	"onions": ["Onions. Keep a hanky handy.", "Onions. Good with anything."],
+	"mushrooms": ["Mushrooms. Picked from my own cellar.", "Mushrooms. Slice them thick."],
+	"corn": ["Corn. Sweet as can be.", "Corn. Somebody's having chowder."],
+	"milk": ["Milk. Came in cold this morning.", "Milk. Hold that one upright."],
+	"cream": ["Cream. You do spoil them.", "Cream. Just a little goes far."],
+	"honey": ["Honey. My sister's bees.", "Honey. Warm the jar if it sets."],
+	"barley": ["Barley. Give it time to cook.", "Barley. That'll fill them up."],
 }
 const BYE := ["Here you go. Drive safe, the road's icy.", "All yours. Keep warm up there.", "Thank you kindly. Say hello to Biscuit."]
 
@@ -69,6 +78,7 @@ var _item: Node3D
 var _hold := {}          ## how the thing in his hand came out of the basket
 var _coins: Node3D
 var _coins_held := false
+var _sweep := false
 var _wave := 0.0
 
 
@@ -194,7 +204,7 @@ func _next() -> void:
 		total += int(ShopBasket.GOODS[k].price)
 		_look = null
 		Sfx.play("till_ding", cart.to_global(TILL), 1.0, 1.0 + 0.04 * (kinds.size() - _left.size())))
-	var into := bag.position + ShopBasket.in_bag(k).origin + Vector3(0, _hang(k), -OUT)
+	var into := bag.position + ShopBasket.in_bag(k, kinds).origin + _hang(k) + Vector3(0, 0, -OUT)
 	into.y = maxf(into.y, bag.position.y + RIM)
 	var top := into + Vector3(0, 0.08, 0)
 	_at(1.75, func():
@@ -207,7 +217,7 @@ func _next() -> void:
 		o.name = k
 		o.reparent(bag)
 		var was := o.transform
-		var home := ShopBasket.in_bag(k)
+		var home := ShopBasket.in_bag(k, kinds)
 		o.create_tween().tween_method(func(q: float): o.transform = was.interpolate_with(home, q), 0.0, 1.0, 0.16).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
 		_send(1, top, 0.3))
 	_at(2.74, func(): Sfx.play("bag_in", cart.to_global(bag.position)))
@@ -229,19 +239,21 @@ func _take_coins() -> void:
 	state = "coins"
 	_begin()
 	_look = COINS
-	_bow(0.10, 0.0, 0.0)
-	_send(0, COINS + Vector3(-0.02, 0.06, -0.20), 0.5, 0.06)
-	_at(0.35, _gather)
-	_at(0.75, func():
-		_coins_held = true
+	_bow(0.16, 0.0, 0.0)
+	_send(0, COINS + Vector3(0, 0.05, 0.03), 0.5, 0.08)   # down behind them, ...
+	_at(0.55, func():   # ... and back to him along the counter, and they go with it
+		_sweep = true
 		_bow(0.05, 0.0, 0.0)
-		_send(0, POCKET, 0.6, 0.05))
-	_at(1.3, func():
+		Sfx.play("coins", cart.to_global(COINS), 0.5, 0.9)
+		_send(0, Vector3(COINS.x, COINS.y + 0.05, -5.45), 0.55))
+	_at(1.15, _gather)
+	_at(1.35, func(): _send(0, POCKET, 0.5, 0.05))
+	_at(1.85, func():
 		_coins_held = false
 		if is_instance_valid(_coins):
 			_coins.queue_free()
 		Sfx.play("till", cart.to_global(TILL)))
-	_at(1.45, _push)
+	_at(2.0, _push)
 
 
 func _push() -> void:
@@ -342,7 +354,9 @@ func _physics_process(dt: float) -> void:
 	if not _hold.is_empty() and is_instance_valid(_item):
 		_carry(dt)
 	if _coins_held and is_instance_valid(_coins):
-		_coins.position = cart.to_local(_palm(0)) - Vector3(0, 0.035, -0.17)
+		_coins.position = cart.to_local(_palm(0)) - Vector3(0, 0.035, 0)
+	elif _sweep and is_instance_valid(_coins):
+		_push_coins(dt)
 
 
 ## Hand `i` follows `to` on a spring that never overshoots.
@@ -393,9 +407,9 @@ func _stance(dt: float, p: Node3D) -> void:
 func _carry(dt: float) -> void:
 	_hold.t += dt
 	var q := smoothstep(0.0, 0.5, _hold.t)
-	var b := ShopBasket.in_bag(_k).basis
+	var b := ShopBasket.in_bag(_k, kinds).basis
 	var how := Basis((_hold.rot as Quaternion).slerp(b.get_rotation_quaternion(), q)).scaled((_hold.k as Vector3).lerp(b.get_scale(), q))
-	_item.transform = Transform3D(how, cart.to_local(_palm(1)) + (_hold.off as Vector3).lerp(Vector3(0, -_hang(_k), OUT), q))
+	_item.transform = Transform3D(how, cart.to_local(_palm(1)) + (_hold.off as Vector3).lerp(Vector3(0, 0, OUT) - _hang(_k), q))
 
 
 ## The box round a thing, in its own space.
@@ -407,8 +421,10 @@ static func _box(o: Node3D) -> AABB:
 	return b
 
 
-func _hang(k: String) -> float:
-	return {"flour": 0.12, "oats": 0.11, "carrots": 0.07, "potatoes": 0.09}[k]
+## From a thing's own middle point to his palm beside it.
+func _hang(k: String) -> Vector3:
+	var high: float = {"flour": 0.12, "oats": 0.11, "carrots": 0.07, "potatoes": 0.09}.get(k, 0.0)
+	return Vector3(0, high, 0) if high > 0.0 else ShopBasket.in_bag(k, kinds).basis * _box(_item).get_center()
 
 
 func _palm(i: int) -> Vector3:
@@ -462,13 +478,28 @@ func _toss(from: Array) -> void:
 			Sfx.play("coins", cart.to_global(COINS)))
 
 
-## His palm draws them over to him, into little stacks under it.
-func _gather() -> void:
-	if not is_instance_valid(_coins):
-		return
+## His fingers draw the coins they meet along the wood before them, close together.
+func _push_coins(dt: float) -> void:
+	var hand := cart.to_local(_palm(0)) - _coins.position
 	for i in _coins.get_child_count():
 		var c := _coins.get_child(i) as Node3D
-		c.create_tween().tween_property(c, "position", Vector3(0.017 * (1 if i % 2 else -1), 0.0052 * floorf(i / 4.0), 0.017 * (1 if i % 4 > 1 else -1) - 0.17), 0.36).set_trans(Tween.TRANS_SINE)
+		var z := hand.z + TIPS - 0.014 * (i % 4)
+		if c.position.z > z:
+			c.position = c.position.move_toward(Vector3(clampf(c.position.x, hand.x - 0.045, hand.x + 0.045), 0.0052 * floorf(i / 8.0), z), dt * 1.5)
+
+
+## At the edge his hand closes on them, and from here on they go with it.
+func _gather() -> void:
+	_sweep = false
+	if not is_instance_valid(_coins):
+		return
+	_coins_held = true
+	var under := cart.to_local(_palm(0)) - Vector3(0, 0.035, 0)
+	for i in _coins.get_child_count():
+		var c := _coins.get_child(i) as Node3D
+		c.position += _coins.position - under
+		c.create_tween().tween_property(c, "position", Vector3(0.017 * (1 if i % 2 else -1), 0.0052 * floorf(i / 4.0), 0.017 * (1 if i % 4 > 1 else -1)), 0.2).set_trans(Tween.TRANS_SINE)
+	_coins.position = under
 
 
 ## Your coins: they come up in your palm, you see them there, and a flick sends them off it onto the counter.
@@ -491,4 +522,4 @@ func pay(h: Hands) -> void:
 			var eye := h.get_viewport().get_camera_3d()
 			var to_shop := cart.global_transform.affine_inverse() * eye.get_global_transform_interpolated() * h.view_camera().global_transform.affine_inverse()
 			_toss(heap.get_children().map(func(c): return to_shop * (c as Node3D).global_transform))
-			_at(_t + 1.0, _take_coins)})
+			_at(_t + 1.15, _take_coins)})

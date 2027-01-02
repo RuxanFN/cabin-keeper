@@ -10,7 +10,9 @@ static func run(world: World, player: CharacterBody3D) -> String:
 	Engine.time_scale = 1.0
 	var was := player.global_transform
 	var car_was := car.global_transform
-	var why := await _on_foot(world, player)
+	var why := await _pull_out(world, player)
+	if why == "":
+		why = await _on_foot(world, player)
 	if why == "":
 		why = await _driving(world, player)
 	if car.driving:
@@ -24,6 +26,50 @@ static func run(world: World, player: CharacterBody3D) -> String:
 	player.velocity = Vector3.ZERO
 	await tree.create_timer(0.5).timeout
 	Engine.time_scale = pace
+	return why
+
+
+## Off to the shops: from its bay, slept beside or come back to from far away, and through a deep lane at any frame rate, it pulls out.
+static func _pull_out(world: World, p: CharacterBody3D) -> String:
+	var tree := world.get_tree()
+	var car := world.car
+	var inn: Node3D = world.get_parent()
+	var snow: DriveSnow = inn.find_children("DriveSnow", "", true, false)[0]
+	var fps := Engine.max_fps
+	var why := ""
+	for c in [["as it stands", false, 0.0, 60], ["come back to", true, 0.0, 60], ["in deep snow at 30 fps", false, 1.0, 30], ["in deep snow at 240 fps", false, 1.0, 240]]:
+		Engine.max_fps = c[3]
+		car._put(Transform3D(Basis(Vector3.UP, PI), inn.BAY))
+		p.global_position = inn.BAY + (Vector3(-90.0, 30.0, 0.0) if c[1] else Vector3(-2.4, 0.3, 0.0))
+		p.velocity = Vector3.ZERO
+		for i in 300:   # until it is asleep, if it is to be
+			p.velocity = Vector3.ZERO
+			if c[1]:
+				p.global_position = inn.BAY + Vector3(-90.0, 30.0, 0.0)
+			await tree.physics_frame
+		var slept := car.sleeping
+		p.global_position = inn.BAY + Vector3(-2.4, 0.3, 0.0)
+		for i in snow.lv.size():
+			snow.lv[i] = c[2]
+		await tree.create_timer(0.6).timeout
+		car.interact(p)
+		while car._blend:
+			await tree.process_frame
+		car._engine_on = 1.0
+		var from := car.global_position
+		Input.action_press("forward")
+		await tree.create_timer(6.0).timeout
+		Input.action_release("forward")
+		var far := Unstuck._flat(from, car.global_position)
+		print("unstuck, pulling out %s: %.1f m in 6 s (slept %s, touching %s)" % [c[0], far, slept, car.get_colliding_bodies()])
+		if why == "" and (far < 8.0 or c[1] and not slept):
+			why = "unstuck: pulling out %s the truck gets %.1f m in 6 s (slept %s)" % [c[0], far, slept]
+		car.linear_velocity = Vector3.ZERO
+		await tree.create_timer(0.3).timeout
+		car.get_out()
+		while car._blend:
+			await tree.process_frame
+	Engine.max_fps = fps
 	return why
 
 

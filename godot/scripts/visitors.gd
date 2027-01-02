@@ -206,7 +206,7 @@ func unpack_crate() -> bool:
 
 
 func _stocked(n: int) -> void:
-	note("Pantry stocked: +%d of everything" % n)
+	note("Pantry stocked: +%d of each thing you cook with" % n)
 
 
 ## Crates by the steps, in your arms and on order: the porch only has room for so many.
@@ -233,7 +233,7 @@ static func supply_row(board: Node) -> ShopRow:
 	var full := host != null and host.crates_owed() >= CRATE_MAX
 	var waiting := int(GameState.g.get("crates", 0)) + (1 if GameState.n.get("crate") else 0)
 	var coming := int(GameState.g.get("crateOrder", 0))
-	var desc := "%d more of everything in the pantry." % CRATE_BASKETS
+	var desc := "%d more of each thing you cook with." % CRATE_BASKETS
 	if waiting:
 		desc = "%d crate%s waiting on the porch." % [waiting, "s" if waiting > 1 else ""]
 	elif coming:
