@@ -150,6 +150,9 @@ func _route_ok(s: float, side: float) -> bool:
 		var h = _ground(g.x, g.z)
 		if is_nan(h) or not road.scatter.walkable(g.x, g.z) or road.scatter.probe.slope(g.x, g.z) > 0.45 or absf(h - c.y) > 1.6:
 			return false
+	for k in range(-int(ROUTE) - 1, int(ROUTE) + 2):   # a lump of snow under one foot lifts the other (and its ski) off the ground
+		if absf(_at(s + k, side * (VERGE + 0.3)).y - _at(s + k, side * (VERGE - 0.3)).y) > 0.3:
+			return false
 	return true
 
 
