@@ -46,6 +46,11 @@ func _all(p: CharacterBody3D, m: CrystalMine) -> String:
 		await _wait(0.7)
 		if absf(m.to_local(p.global_position).y) > 0.7:
 			return "the mine: the keeper stands %.2f m off the yard at %s" % [m.to_local(p.global_position).y, at]
+		# nothing of the mountains over it: the pass's snow once lay across the lot like a dome, and you could walk in under it
+		var top := m.to_global(Vector3(at.x, 40.0, at.y))
+		var hit := p.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(top, top + Vector3.DOWN * 60.0, 0xFFFFFFFF, [p.get_rid()]))
+		if hit.is_empty() or m.to_local(hit.position).y > 0.7:
+			return "the mine: %s lies over the yard at %s" % [hit.collider.get_parent().name if hit else "nothing", at]
 	m._rack()
 	if not Mining.holding():
 		return "the mine: no pick in hand off the rack"
