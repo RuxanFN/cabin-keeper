@@ -38,17 +38,6 @@ Christian played `play/jan1` (the merged test build). Split over twelve chats in
 - [ ] Holding cookies must not fill your hands: you can cook, serve and carry on with them
 - [ ] Anything that can burn: a burning sound and a little smoke, never overwhelming
 
-### C2 firewood and trees
-- [ ] Logs carry over from night to night exactly as they were. None added, none taken away
-- [ ] A stack of firewood is 20 at most
-- [ ] The log holder always shows the true number (4 showed, one was taken, 1 was left)
-- [ ] The holder inside the cabin starts empty and can be filled: the same model as in your hand, and a birch log shows as birch
-- [ ] Throwing logs on the fire is a bit faster, not too fast
-- [ ] Splitting logs with the axe is a 3D minigame
-- [ ] The axe keeps its perfect sound in 3D (Christian, 2027-01-02: every pixel minigame turned 3D gets its own perfect sound back): `axe_perfect`, plus the `perfect_hit` / `perfect_run` chime the pixel pad gave it
-- [ ] Felled trees always land inside the fence line
-- [ ] Prompts show the left click, not E, for adding a log, taking the shovel, the axe and the like
-
 ### D2 nights 4 and 5
 - [ ] Guests have their own animation for drinking cocoa and their own for eating a cookie (Christian, 2027-01-01: cocoa in two hands looks like drinking soup, "looks trash"). Nothing reused from the soup or from each other
 - [ ] Cookies are really bitten (Christian, 2027-01-01: "actually takes bites out of it instead of it shrinking", "make it like GTA 6"): a piece is missing after each bite, with tooth marks and crumbs, and the cookie never gets smaller as a whole

@@ -120,6 +120,7 @@ func start_night(fresh: bool) -> void:
 	if fresh:
 		if player and player.seated:
 			player.stand(inn.to_global(START_AT))
+		GameState.keep_logs()
 		GameState.n = GameState.fresh_night()
 	apply_plan()
 	guests = guests if guests else get_parent().get_node_or_null("Guests") as Guests

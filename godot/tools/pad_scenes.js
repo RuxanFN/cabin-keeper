@@ -1,10 +1,5 @@
 // The pad scenes pad_ref.mjs renders with 1.0's code; tools/pad_shots.gd sets up the same ones for PadArt. Keep the two in step.
 const T0 = { a:-.13, x:56 + Math.cos(-.13) * 5, y:40 + Math.sin(-.13) * 5 * .85, knot:null };
-MG.axeT = T0; MG.axe = null; MG.axeSw = null; MG.padSplit = null; MG.axeDraw = null; drawAxePad(0); snap('axe_idle');
-MG.axeDraw = null; MG.axe = { t:1, byKey:true, x:60, y:42 }; drawAxePad(0); snap('axe_raised');
-N.logKind = 'knot'; MG.axeT = { a:0, x:46, y:40, knot:[56 + 11 - 0, 40 + 6 * .85] }; MG.axeDraw = null; MG.axe = { t:2, byKey:true, x:50, y:38 }; drawAxePad(0); snap('axe_knot');
-N.logKind = 'birch'; MG.axeT = { a:-.26, x:56 + Math.cos(-.26) * 10, y:40 + Math.sin(-.26) * 10 * .85, knot:null }; MG.axe = null; MG.axeDraw = null; drawAxePad(0); snap('axe_birch');
-N.logKind = null; MG.axe = null; MG.axeDraw = null; MG.padHold = 1; MG.padSplit = { t:.25, T:T0, birch:false }; drawAxePad(0); snap('split_25');
 MG.padSplit = { t:.6, T:T0, birch:false }; drawAxePad(0); snap('split_60');
 MG.padSplit = null; MG.padHold = 0;
 MG.stir = { cx:15, cy:10, w:1.0, spin:2, byKey:true }; drawStirPad(0); snap('stir');

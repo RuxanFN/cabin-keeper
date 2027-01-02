@@ -9,7 +9,7 @@ extends Node3D
 ## A pine is three meshes, of Kevin's tree or the one modelled beside it (yard_pines.glb): Foot, the bole the axe carves, and Crown.
 ## State, one per pine: `n.treeHp` (work left, 0 = felled) and `n.pines` ({w: wounds, lie: chops left to cut it up, dir: [x, z] it
 ## fell, clean: no blow has missed the cut}); `n.gLogs` the logs lying about, `n.finds` what fell out of the crown ([kind, x, z]),
-## `n.fellStreak` clean fells in a row tonight. A new night clears them and the pines stand again (1.0 resetForest).
+## `n.fellStreak` clean fells in a row tonight. On a new night the pines stand again; what still lies about stays (GameState.keep_logs).
 
 const SPOTS := [[-7.1, 10.1, 1.0], [7.2, 10.1, 1.0], [-7.4, 6.5, 0.75], [7.5, 6.5, 0.75], [-5.4, 10.4, 0.85], [-7.3, 8.3, 0.9], [7.3, 8.3, 0.85], [5.9, 10.4, 0.75]]   ## a grove in each front corner, the middle open
 const KINDS := ["Tree_yard1", "Tree_yard2", "Tree_yard2", "Tree_yard1", "Tree_yard1", "Tree_yard2", "Tree_yard1", "Tree_yard2"]
@@ -170,22 +170,23 @@ func _label(i: int) -> String:
 	return ""
 
 
-## A new night finds the pines standing again: `n.treeHp` is missing then. Otherwise the yard is put back as `n` has it.
+## A new night finds the pines standing again, but for the ones left lying: `n.treeHp` is missing then. Otherwise the yard is put back as `n` has it.
 func _sync() -> void:
 	var n: Dictionary = GameState.n
 	if not n.has("treeHp"):
 		n["treeHp"] = []
-		n["gLogs"] = []
+		n["gLogs"] = n.get("gLogs", [])
 		_chips.clear()
 		n["finds"] = []
 		n["fellStreak"] = 0
-		n["pines"] = []
-		for T in _trees:
-			(n.treeHp as Array).append(0 if T.has("skip") else tree_hp())
 	if (n.get("pines", []) as Array).size() != _trees.size():
 		n["pines"] = []
-		for T in _trees:
-			(n.pines as Array).append({"w": [], "lie": 0, "dir": [1.0, 0.0], "clean": true})
+		(n.pines as Array).resize(_trees.size())
+	for i in _trees.size():
+		if n.pines[i] == null:   # nobody has touched it
+			n.pines[i] = {"w": [], "lie": 0, "dir": [1.0, 0.0], "clean": true}
+	if (n.treeHp as Array).size() != _trees.size():
+		n["treeHp"] = range(_trees.size()).map(func(i): return 0 if _trees[i].has("skip") or int(n.pines[i].lie) > 0 else tree_hp())
 	_swing = {}
 	_wind = {}
 	for i in _trees.size():
@@ -534,7 +535,7 @@ func fall_cost(i: int, d: Vector3) -> float:
 			if Vector2(at.x - c.x, at.z - c.z).length() < 0.4 + wide * 0.8:
 				hit["block"] = 20.0
 		if absf(at.x) > YardFence.FX - wide * 0.5 or at.z > YardFence.FZ1 - wide * 0.5:
-			hit["fence"] = maxf(hit.get("fence", 0.0), 6.0 + 6.0 * (1.0 - float(q) / steps))
+			hit["fence"] = 100.0   # never over it (Christian, 2027-01-01)
 		for j in _trees.size():
 			if j != i and not _trees[j].has("skip") and _trees[j].state == "up" and (_trees[j].at - at).length() < 0.5 + wide * 0.85:
 				hit["pine%d" % j] = 12.0

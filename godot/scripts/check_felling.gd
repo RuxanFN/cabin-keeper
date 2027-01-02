@@ -31,6 +31,9 @@ func run(host: Node, player: Node3D) -> String:
 			var d := f.fall_dir(i, Vector3.RIGHT.rotated(Vector3.UP, TAU * k / 8.0))
 			if f.fall_cost(i, d) >= 50.0:
 				return "pine %d cut from side %d falls onto something (cost %.0f)" % [i, k, f.fall_cost(i, d)]
+			var end: Vector3 = f._trees[i].at + d * float(f._trees[i].tall)
+			if absf(end.x) > YardFence.FX or end.z > YardFence.FZ1 or end.z < YardFence.FZ0:
+				return "pine %d cut from side %d falls over the fence, to %s" % [i, k, end]
 	# the swing lands a blow; a second press in mid-swing does nothing; the axe put away in mid-swing strikes nothing
 	var at := f.to_global(f._trees[0].at + Vector3(1.4, 0, 0.5))
 	player.global_position = at
@@ -71,6 +74,8 @@ func run(host: Node, player: Node3D) -> String:
 	var tip: Vector3 = T.top.transform * Vector3(0, T.tall / T.s, 0)
 	if absf(tip.y) > 0.5 or (tip - T.at).normalized().dot(T.dir) < 0.9:
 		return "the fallen pine's tip is at %s" % tip
+	if absf(tip.x) > YardFence.FX or tip.z > YardFence.FZ1:
+		return "the fallen pine lies over the fence, its tip at %s" % tip
 	again = Chopping.new()
 	far.add_child(again)
 	if again.felling._trees[0].state != "lie" or not again.felling._trees[0].top.transform.is_equal_approx(T.top.transform):

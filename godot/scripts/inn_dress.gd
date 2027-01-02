@@ -47,7 +47,8 @@ const PLACES := [
 	["inside:Item_armchair", Vector3(1.25, 0, -0.60), -2.56, U, "", true],   # both turned to the fire
 	["inside:Item_rocker", Vector3(-1.25, 0, -0.60), 2.56, U, "", true],
 	["inside:In_sidetable", Vector3(-1.88, 0, -0.98), 0.5, U, "", true],
-	["inside:In_logs", Vector3(1.86, 0, -2.78), 0.0, U, "!stove", true],   # where the stove will stand
+	["items:Item_logholder", LogRack.AT, 0.0, U, "!stove", true],   # where the stove will stand; what is in it: log_rack.gd
+	["items:Item_logholder", LogRack.AT_STOVE, 0.0, U, "stove", true],
 	["inside:Item_stove", Vector3(1.86, 0, -2.55), 0.0, U, "stove", true],
 	["cat:Decor_catbasket", Cat.BASKET_AT, Cat.BASKET_YAW, U, "catbed", false],
 	["cabin:Decor_clock", Vector3(1.50, 2.02, -2.94), 0.0, U, "", false],
@@ -112,7 +113,7 @@ const WINDOWS := [
 ]
 const HEAD_AT := {"w200": 0.19, "w130": 0.065, "w100": 0.065}   ## the lintel's top over the opening, for its snow (build_cabin_clay.py `hi`)
 const WOODPILE_AT := Vector3(-3.78, 0, 4.0)   ## its open side faces +x, along the porch
-const WOODPILE_LOGS := 25   ## 5 rows of 7 - row; N.pile of them show
+const WOODPILE_LOGS := 20   ## 5 rows of 6 - row, the most it holds (Christian, 2027-01-01); N.pile of them show
 const STRING_COLS := [0xFFB347, 0xFFC66E, 0xFFA840]   ## all warm in the room (Kevin, 2026-12-28: "coziness first")
 
 var inn: Node3D
@@ -124,6 +125,7 @@ const WINSNOW := preload("res://assets/models/window_snow.glb")
 var _libs := {}
 var _gated: Array = []                 ## [{node, gate}]
 var _pile: Array[Node3D] = []
+var pile_shown := -1   ## the `n.pile` the logs were last shown for (chopping.gd)
 var _args := OS.get_cmdline_user_args()
 var _rng := RandomNumberGenerator.new()
 
@@ -794,16 +796,16 @@ func _outside() -> bool:
 	return Fire.outside_at(p.x, p.z)
 
 
-## Real bark logs in the pile: 5 rows of 7 - row, as many showing as you have, N.pile (the rest are hidden by refresh()).
+## Real bark logs in the pile: 5 rows of 6 - row, as many showing as you have, N.pile (the rest are hidden by refresh()).
 func _pile_logs() -> void:
 	var i := 0
 	for row in 5:
-		for k in 7 - row:
+		for k in 6 - row:
 			var l := clone("items:Item_log")
 			l.name = "PileLog%d" % i
 			var yaw := (i % 3 - 1) * 0.05
 			l.transform = Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(1.7, 0.75, 0.75)),
-				WOODPILE_AT + Vector3(0, 0.16 + row * 0.147, 0.51 - k * 0.17 - row * 0.085))
+				WOODPILE_AT + Vector3(0, 0.16 + row * 0.147, 0.425 - k * 0.17 - row * 0.085))
 			model.add_child(l)
 			_pile.append(l)
 			i += 1
@@ -1009,6 +1011,7 @@ func refresh() -> void:
 		var on := gate_open(g.gate)
 		_put_out(g.node, on)
 	var show := mini(_pile.size(), int(GameState.n.get("pile", 3)))
+	pile_shown = int(GameState.n.get("pile", 3))
 	for i in _pile.size():
 		_put_out(_pile[i], i < show)
 

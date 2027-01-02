@@ -97,6 +97,38 @@ func _notification(what: int) -> void:
 func begin_night() -> void:
 	n = fresh_night()
 	n.merge(NightSave.back(night), true)
+	var kept := _logs()
+	if kept and not kept.has("treeHp"):
+		n.erase("treeHp")
+	n.merge(kept, true)   # as new as `g`; the night in the save can be an older picture (NightSave.blocked)
+
+
+## The firewood and the logs, which stay as they are from night to night (Christian, 2027-01-01): in hand, on the block, in both holders and
+## lying in the yard. Written into `g.logs` with every save and before a new night.
+const LOGS := ["wood", "birchWood", "pile", "rack", "log", "blockLog", "logKind", "chops", "gLogs", "pines", "treeHp"]
+
+
+func keep_logs() -> void:
+	var cs := get_tree().current_scene
+	if cs and cs.scene_file_path == TITLE_SCENE:   # there `n` may be another save's
+		return
+	var kept := {"night": 0 if n.get("over", false) else int(g.night)}   # 0: that night is done
+	for k in LOGS:
+		if n.has(k):
+			kept[k] = n[k]
+	g.logs = Marshalls.variant_to_base64(kept)   # numbers come back as they were, as in night_save.gd
+
+
+## What keep_logs kept, for `n`. On a new night the pines that were left standing are whole, and those cut up have grown back.
+func _logs() -> Dictionary:
+	var kept = Marshalls.base64_to_variant(g.logs) if g.get("logs", "") else {}
+	if not kept is Dictionary:
+		return {}
+	if kept.get("night") != int(g.night):
+		kept.erase("treeHp")
+		kept["pines"] = (kept.get("pines", []) as Array).map(func(P): return P if P and int(P.lie) > 0 else null)
+	kept.erase("night")
+	return kept
 
 
 ## 1.0 freshGame(), plus every key 1.0 adds later with `G.x = G.x || ...`, at that default (null where 1.0 starts it unset).
@@ -117,6 +149,7 @@ func fresh_game() -> Dictionary:
 		"playtime": 0.0,   # 2.0: seconds played, for the title's Saves
 		"wake": {}, "shelves": null, "bag": [],   # 2.0: the first night (wake.gd), and a bag of groceries on its way home (shop_basket.gd)
 		"food": [], "togo": [],   # 2.0: bought in town, in your hands and to carry home (town_food.gd)
+		"logs": "",   # 2.0: the firewood and the logs (keep_logs)
 		"tickets": 0, "prizes": {}, "photos": [],   # 2.0: PhotoMode's album, and the arcade's tickets (arcade.gd) and what they bought (id -> count)
 	}
 
@@ -124,8 +157,8 @@ func fresh_game() -> Dictionary:
 ## 1.0 freshNight().
 func fresh_night() -> Dictionary:
 	var tut: bool = g.night == 1 and not g.tutDone
-	return {
-		"time": 0.0, "day": day_start(), "fire": 70.0, "cabin": 62.0, "body": 75.0, "wood": 8 if has_up("shed") else 4,
+	var fresh := {
+		"time": 0.0, "day": day_start(), "fire": 70.0, "cabin": 62.0, "body": 75.0, "wood": 4, "rack": [],   # until there are logs kept from the night before
 		"pile": 3 if g.night == 1 else 2, "bowlDish": null, "potDish": null, "turnedAway": 0, "log": false, "veg": null,
 		"vegIdx": 0, "potCount": 0, "pot": "empty", "cook": 0.0, "bowls": 0, "bowl": false,
 		"blockLog": false, "chops": 0, "drafts": [], "nextDraft": 99999.0 if tut else (110.0 if g.night == 1 else 55.0 + randf() * 30.0),
@@ -136,6 +169,8 @@ func fresh_night() -> Dictionary:
 		"readNote": false, "fedFire": false, "chopped": false, "drankCocoa": false, "petted": false, "minFire": 100.0,
 		"cozyT": 0.0, "petCount": 0, "drift": 0.0, "driftAt": 0.0, "lateDone": false,
 	}
+	fresh.merge(_logs(), true)
+	return fresh
 
 
 ## 1.0 U(id): has this upgrade been bought.
@@ -168,6 +203,7 @@ func save_game(picture := true) -> bool:
 		return true
 	get_tree().call_group("snow", "save_snow")   # port PR 5: G.snow is written with every save
 	_auto_t = 0.0
+	keep_logs()
 	night = NightSave.take(get_tree(), night)
 	var tmp := save_path + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
