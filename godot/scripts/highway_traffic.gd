@@ -29,6 +29,7 @@ var to := 0.0
 var lanes: Array = [[], []]                 ## eastbound, westbound; first the one farthest on: {kind, u (m along its way), v, half}
 var wait := [0.0, 0.0]                      ## m until each lane's next one
 var kinds := {}                             ## name -> {mm, half, wide, front, rear, beacon}
+var shades: Array[GeometryInstance3D] = []  ## the cars' shadows, drawn only from close by: one box round the whole road is in every shadow map
 var lamps: MultiMesh
 var lamps_node: MultiMeshInstance3D
 var clay := ShaderMaterial.new()
@@ -67,7 +68,10 @@ func _ready() -> void:
 		var k: Dictionary = data[String(mi.name)]
 		for part in ["front", "rear", "beacon"]:
 			k[part] = k[part].map(func(p): return Vector3(p[0], p[1], p[2]))
-		k.mm = _many(mi.mesh, MANY, clay, box).multimesh
+		var many := _many(mi.mesh, MANY, clay, box)
+		k.mm = many.multimesh
+		shades.append(Shade.twin(many))
+		shades[-1].visibility_range_end = 2000.0
 		kinds[String(mi.name)] = k
 	model.free()
 	var glow := ShaderMaterial.new()
@@ -227,6 +231,8 @@ func _place() -> void:
 	var cam := get_viewport().get_camera_3d()
 	var eye := to_local(cam.global_position) if cam else Vector3.ZERO
 	_afar = not lanes.any(func(l): return l.any(func(c): return point(from + c.u if is_same(l, lanes[0]) else to - c.u).distance_to(eye) < 150.0))
+	for shade in shades:
+		shade.visible = not _afar
 	var count := {}
 	var n := 0
 	for l in 2:

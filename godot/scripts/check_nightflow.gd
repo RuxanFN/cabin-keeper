@@ -323,6 +323,10 @@ func _nights(host: Node) -> String:
 	decor.apply()
 	if not _nf.morning.visible:
 		return "night 5: the cinematic never reached the morning"
+	var eye := _nf._cam.global_transform
+	var spot: Vector3 = _nf.inn.to_local(eye.origin)
+	if spot.z < 6.0 or absf(spot.x) > 4.0 or (-eye.basis.z).dot((_nf.inn.to_global(NightFlow.CINE_FRONT) - eye.origin).normalized()) < 0.95:
+		return "night 5: the morning should look at the front of the cabin (from %s)" % spot
 	if NightClock.hold < NightFlow.H_END - 0.05:   # 5 AM: the next day starts there
 		return "night 5: the morning should be at dawn (%s)" % NightClock.hold
 	why = _morning_ok(5, served, guests_before)
@@ -351,17 +355,46 @@ func _nights(host: Node) -> String:
 	# ---- the next night from the button
 	_nf.morning.buttons[0].pressed.emit()
 	await _frames()
-	if GameState.g.night != 6 or GameState.n.get("morningDone", false) or not _player.cam.current or _nf.morning.visible:
-		return "the morning's button did not start night 6 cleanly (current %s)" % _player.cam.current
+	if GameState.g.night != 6 or GameState.n.get("morningDone", false) or _nf.rise == null or _player.cam.current or _nf.morning.visible:
+		return "the morning's button did not wake you in bed on night 6 (current %s)" % _player.cam.current
 	# the day goes by: the sky starts from the morning it left (not a jump to the afternoon), then hands back to the clock
 	if NightClock.hold < NightClock.WAKE - 0.01 or NightClock.hold > NightClock.WAKE + 0.5:   # 5 AM, never back to the afternoon
 		return "the day after the ledger should start from the morning (hour %s)" % NightClock.hold
-	await get_tree().create_timer(_nf.DAY_LAPSE + 0.5).timeout
+	var up_in := 0.0
+	while _nf.rise and up_in < 20.0:
+		await get_tree().process_frame
+		up_in += get_process_delta_time()
+		if _nf.rise and _nf.rise._arms.any(func(a): return FpArm.palm_up(a)):
+			return "a hand turned palm up, getting out of bed"
+	var stood := _player.global_position
+	await get_tree().create_timer(maxf(0.5, _nf.DAY_LAPSE + 0.5 - up_in)).timeout
+	if _nf.rise or not _player.cam.current or GameState.ui_open or bed.mesh != whole or Film.cine:
+		return "getting up did not hand over cleanly (current %s, menu %s)" % [_player.cam.current, GameState.ui_open]
+	if _player.global_position.distance_to(stood) > 0.1 or _nf.inn.to_local(stood).distance_to(NightFlow.BED_AT) > 2.0:
+		return "you got up somewhere you cannot stand (%s, then %s)" % [stood, _player.global_position]
 	if NightClock.hold >= 0.0 or absf(NightClock.sky_hour() - float(GameState.n.day)) > 0.01:
 		return "the day's time-lapse did not hand back to the clock (hold %s, hour %.2f, day %.2f)" % [NightClock.hold, NightClock.sky_hour(), GameState.n.day]
 	why = await _mid_night()
 	if why != "":
 		return why
+	# ---- Esc: past the night to the ledger, and out of bed
+	GameState.n.over = false
+	GameState.n.morningDone = false   # _mid_night left it on
+	_nf.end_night(true)
+	await _frames()
+	_nf.skip()
+	var gone := 0.0
+	while not _nf.morning.visible and gone < 4.0:
+		_past_rank()
+		await get_tree().process_frame
+		gone += get_process_delta_time()
+	if not _nf.morning.visible or _nf.bed or bed.mesh != whole:
+		return "Esc did not skip the night to the ledger"
+	_nf.next_night()
+	await _frames()
+	_nf.skip()
+	if _nf.rise or not _player.cam.current or GameState.ui_open:
+		return "Esc did not get you out of bed"
 	print("night flow check ok: 3 nights, %d coins, %d reviews, plan for night %d is %s" % [GameState.g.coins, GameState.g.reviews.size(), GameState.g.plan.night, GameState.g.plan.event])
 	return ""
 

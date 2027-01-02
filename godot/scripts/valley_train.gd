@@ -105,6 +105,10 @@ func _shots(dir: String) -> void:
 	var mid := lerpf(mouths.x, mouths.y, 0.4)
 	var side := func(s: float, out: float, up: float) -> Vector3:   # `out` m off the line, toward the inn
 		return to_global(point(s) + (point(s + 2.0) - point(s - 2.0)).cross(Vector3.UP).normalized() * out + Vector3.UP * up)
+	var foot := func(s: float, out: float) -> Vector3:   # the keeper's eyes on the ground beside it
+		var at: Vector3 = side.call(s, out, -2.0)
+		var hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at, at + Vector3.DOWN * 80.0))
+		return (hit.position if hit else at + Vector3.DOWN * 25.0) + Vector3.UP * 1.7
 	var bench := (get_parent().find_children("PropAt_bench*", "Node3D", true, false)[0] as Node3D).global_position
 	var shots: Node = load("res://tools/shots.gd").new()
 	shots.dir = dir
@@ -117,6 +121,10 @@ func _shots(dir: String) -> void:
 		["bridge_bulb.png", side.call(mid + 2.5, 5.6, -2.2), side.call(mid + 4.0, 3.2, -2.1), 17.0],
 		["bridge_mouth_n.png", side.call(mouths.x + 70.0, 25.0, -4.0), side.call(mouths.x + 12.0, 0.0, -4.0), 18.0],
 		["bridge_mouth_e.png", side.call(mouths.y - 70.0, 25.0, -2.0), side.call(mouths.y - 12.0, 0.0, -4.0), 20.0],
+		["bridge_foot.png", foot.call(mid, 24.0), foot.call(mid + 14.0, 4.0), 21.0],
+		["bridge_foot_back.png", foot.call(mid, -26.0), foot.call(mid + 14.0, -6.0), 22.0],
+		["bridge_under.png", foot.call(mid - 20.0, 12.0), foot.call(mid + 12.0, -6.0), 23.0],
+		["bridge_deck.png", side.call(mid, 3.2, 1.9), side.call(mid + 14.0, -0.5, 0.2), 24.0],
 	]
 	add_child(shots)
 
@@ -141,6 +149,7 @@ func _build_viaduct() -> void:
 			mi.visibility_range_end = NEAR
 		else:
 			mi.visibility_range_begin = NEAR
+			Shade.twin(mi).visibility_range_end = 2000.0   # the far stones' shadow at any distance: a fifth of the near ones' triangles
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = QuadMesh.new()
@@ -182,6 +191,8 @@ func _build() -> void:
 				var b := xf * mi.get_aabb()
 				box = b if box.size == Vector3.ZERO else box.merge(b)
 				_dress(mi)
+				if mi.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:   # not the glass
+					Shade.twin(mi).visibility_range_end = 2000.0
 		cars.append({"node": v, "z": v.position.z, "half": box.size.z * 0.5, "wheels": wheels})
 		front = minf(front, v.position.z + box.position.z)
 		back = maxf(back, v.position.z + box.end.z)
