@@ -71,6 +71,7 @@ func _ready() -> void:
 	_car_keys = HudCarKeys.new()
 	_board.add_child(_car_keys)
 	_minimap = HudMinimap.new()
+	_minimap.add_to_group("hud_minimap")
 	_board.add_child(_minimap)
 	_prompt = HBoxContainer.new()   # just under the crosshair, centred (placed in _process)
 	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 // The snow, roads and water of the car's minimap: flat inks (the corners' colours) with the map's paper grain in them.
+uniform vec3 hour : source_color = vec3(1.0);   // the hour (MinimapWorld.light)
 varying vec3 at;
 
 float grain(vec2 p) {
@@ -12,5 +13,5 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = COLOR.rgb * (0.975 + 0.05 * grain(at.xz * 2.2));
+	ALBEDO = COLOR.rgb * (0.975 + 0.05 * grain(at.xz * 2.2)) * hour;
 }
