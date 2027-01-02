@@ -438,9 +438,13 @@ PAYOFFS = {   # the tip jar, the golden guest and the fireworks (Kevin, 2027-01-
 }
 
 WHOLE = ['stove_tick', 'mouse_wall', 'woodpecker', 'geese', 'plow_far', 'above_steps', 'library_cough', 'puppy_whine', 'cutlery', 'cellar_drip', 'dawn_birds', 'wake_up', 'jar_smash', 'gold_enter', 'gold_knock', 'fw_boom', 'fuse_fizz', 'gold_pay', 'rocket_up']   # one take to a clip, as many clips as takes: side by side in one clip they came out thin or ran together. Codex listened to each and kept the good ones
+HOT_TUB = {   # the tub behind the cabin (Kevin, 2027-01-02; scripts/hot_tub.gd)
+    'tub_ready': (1, 2.5, 'one warm soft low chime, like a small bronze bell ringing under a thick blanket, round and glowing, fading slowly, cozy and deeply satisfying'),
+    'loop_tub': (1, 12, 'warm bath water moving in a deep wooden tub, the microphone right above the surface: full, clear, round sloshes and laps against the boards one after another, with soft plopping bubbles, rich and close, plainly heard'),
+}
 HITS = ['jar_smash', 'gold_knock', 'gold_pay', 'fw_boom', 'rocket_up']   # of those, the ones cut right at the hit
 
-ALL = {**WOOD, **HEARTH, **SWEETS, **LIFE, **ARCADE, **WORLD, **FIRST_NIGHT, **SWEEP, **SNOW_GLASS, **HOUSE, **OUTDOORS, **REWARDS, **LOOPS, **SKI, **CELLAR, **TUNNEL, **CAR, **RANK, **ZIP, **KENNEL, **AMBIENT, **DAWN, **PAYOFFS}
+ALL = {**WOOD, **HEARTH, **SWEETS, **LIFE, **ARCADE, **WORLD, **FIRST_NIGHT, **SWEEP, **SNOW_GLASS, **HOUSE, **OUTDOORS, **REWARDS, **LOOPS, **SKI, **CELLAR, **TUNNEL, **CAR, **RANK, **ZIP, **KENNEL, **AMBIENT, **DAWN, **PAYOFFS, **HOT_TUB}
 NOTES = [523.25, 587.33, 659.26, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0, 2093.0]
 FIRST = .5   # seconds before the first take
 

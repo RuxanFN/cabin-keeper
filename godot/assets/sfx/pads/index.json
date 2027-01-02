@@ -371,5 +371,6 @@
  "fuse_fizz": 2,
  "rocket_up": 3,
  "fw_boom": 5,
- "fw_crackle": 4
+ "fw_crackle": 4,
+ "tub_ready": 1
 }

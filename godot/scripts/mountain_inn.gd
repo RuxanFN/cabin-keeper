@@ -51,7 +51,7 @@ func _ready() -> void:
 	await LoadingScreen.step(0.57)
 	var chopping := Chopping.new()    # port PR 5: woodpile, block, yard pines (none in the wagon's bay); the porch and path snow
 	chopping.clear_of = [$Inn.to_local(BAY)]
-	for node in [chopping, PorchSnow.new(), Pond.new(), Potties.new(), Sauna.new(), Scope.new()]:   # + the pond and fishing (port PR 16)
+	for node in [chopping, PorchSnow.new(), Pond.new(), Potties.new(), Sauna.new(), HotTub.new(), Scope.new()]:   # + the pond and fishing (port PR 16)
 		node.name = node.get_script().get_global_name()
 		$Inn.add_child(node)
 		await LoadingScreen.step(0.58)
@@ -774,6 +774,7 @@ func _models_missing() -> String:
 			["cabin", "Decor_clock", "ClockHour", ""], ["cabin", "Decor_clock", "ClockMin", ""], ["cabin", "Decor_clock", "ClockPendulum", ""], ["clay_parlour", "Decor_gramophone", "Record", ""],
 			["clay_plant", "Item_bigplant", "NoColLeaves", ""], ["clay_fence", "Prop_fencerail", "FenceRailSnow", "FenceSnow"], ["clay_porch", "Prop_chimes", "Chime4", ""], ["clay_porch", "Decor_woodsled", "WoodSled", "PorchClay"],
 			["clay_sauna", "Prop_barrelsauna", "SaunaDoor", ""], ["clay_sauna", "Prop_barrelsauna", "DoorPane", "SaunaWindowClay"], ["clay_sauna", "Prop_barrelsauna", "BackPane", "SaunaWindowClay"], ["clay_sauna", "Prop_barrelsauna", "SaunaLamp", ""], ["clay_sauna", "Prop_barrelsauna", "SaunaSmoke", ""], ["clay_sauna", "Prop_barrelsauna", "SaunaSteam", ""],
+			["clay_hottub", "Prop_hottub", "TubDoor", ""], ["clay_hottub", "Prop_hottub", "TubFire", "TubFireClay"], ["clay_hottub", "Prop_hottub", "TubWater", ""], ["clay_hottub", "Prop_hottub", "TubSeat", ""], ["clay_hottub", "Prop_hottub", "TubStep", ""],
 			["bits", "Item_cauldron", "Cauldron", "CabinbitsClay"], ["bits", "VinylShelf", "Shelf", "CabinbitsClay"], ["bits", "Item_opensign", "OpenSign", "CabinbitsClay"],
 			["clay_rod", "Item_rod", "RodTipBend", ""], ["clay_rod", "Item_rod", "ReelKnob", ""], ["clay_rod", "Item_rod", "RodCork", "RodClay"], ["clay_fish", "Fish_perch", "Fish_perchBody", "FishClay"], ["clay_fish", "Fish_sturgeon", "Fish_sturgeonMouth", ""], ["clay_soup", "Item_bowl", "SoupTop", "Soup"], ["clay_soup", "Item_bowl", "Spoon", ""], ["clay_soup", "Item_spoon", "Spoonful", "Soup"], ["furniture", "Item_loveseat", "LSBody", "Fabric"], ["cabin", "Decor_washstand", "WashDrawer", ""], ["cabin", "Decor_checkIn", "CheckInPlunger", ""]]:
 		var lib: Node = (load("res://assets/models/" + (w[0] + ".glb" if w[0].begins_with("clay_") else InnDress.CLAY.get(w[0], w[0] + ".gltf"))) as PackedScene).instantiate()

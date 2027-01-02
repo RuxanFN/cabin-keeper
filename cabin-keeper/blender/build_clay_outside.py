@@ -640,15 +640,18 @@ def hottub(p):
     v.lathe(turned([(0, .14), (.24, .14), (.275, .20), (.285, .50), (.270, .80), (.20, .88), (0, .90)]), iro, (SX, SY, 0), .008)
     for z in (.24, .76): v.torus((SX, SY, z), .284, .014, iro)
     for a in (45, 135, 225, 315): c_, s_ = math.cos(math.radians(a)), math.sin(math.radians(a)); v.line([(SX + .19 * c_, SY + .19 * s_, .18), (SX + .25 * c_, SY + .25 * s_, .09), (SX + .27 * c_, SY + .27 * s_, -.03)], .026, iro)
-    v.box((SX, SY + .285, .30), (.30, .05, .34), iro, .020)   # the door, its bars with the fire behind
-    for k in range(4): v.box((SX - .075 + k * .05, SY + .318, .38), (.016, .022, .18), iro, .006)
-    v.line([(SX + .12, SY + .32, .44), (SX + .12, SY + .37, .46), (SX + .12, SY + .37, .54), (SX + .12, SY + .32, .56)], .011, cop)
+    def mouth(x, y, z): u, w = np.abs(x - SX), np.abs(z - .47); return soft([np.maximum(np.maximum(u - .155, w - .175), .125 - np.maximum(u, w - .020)), np.abs(y - SY - .290) - .055], .008)   # the door's frame, open in the middle
+    v.P(mouth, iro, (SX - .17, SX + .17, SY + .22, SY + .36, .28, .66), .004)
     v.cyl((SX, SY, .86), .072, 1.66, iro, .004)
     for z in (1.30, 1.92): v.torus((SX, SY, z), .074, .010, iro)
     v.lathe([(0, 2.60), (.140, 2.60), (.062, 2.68), (0, 2.69)], iro, (SX, SY, 0), .008)
     for a in (0, 120, 240): c_, s_ = math.cos(math.radians(a)), math.sin(math.radians(a)); v.rod((SX + .060 * c_, SY + .060 * s_, 2.49), (SX + .085 * c_, SY + .085 * s_, 2.61), .009, iro)
     for x, z in ((-.13, .30), (.13, .66)): v.rod((x, TR - .03, z), (x, SY - .20, z), .034, cop); v.torus((x, TR + .035, z), .040, .013, cop, axis=1)   # cold water out below, hot water in above
-    f = p.part('TubFire', 120, vox=.004, mat='TubFire'); f.box((SX, SY + .304, .37), (.22, .014, .20), lambda x, y, z: mix(paint(len(x), 0xFFC878), 0xE8763E, .7 * ss(noise(x, y, z, 24), 0, 1)), .003)
+    f = p.part('TubFire', 120, vox=.004, mat='TubFire'); f.box((SX, SY + .290, .33), (.25, .014, .28), lambda x, y, z: mix(paint(len(x), 0xFFC878), 0xE8763E, .7 * ss(noise(x, y, z, 24), 0, 1)), .003)
+    hinge = ('TubDoor', (SX - .150, SY + .355, .47)); g = p.part('TubDoorLeaf', 900, vox=.004, pivot=hinge)   # the game swings it open for a log
+    g.P(lambda x, y, z: soft([np.abs(x - SX) - .140, np.abs(z - .47) - .160, np.abs(y - SY - .366) - .010, -np.minimum.reduce([np.maximum(np.abs(x - SX + .075 - k * .050) - .014, np.abs(z - .47) - .090) for k in range(4)])], .003), iro, (SX - .145, SX + .145, SY + .35, SY + .38, .305, .635), .002)
+    for z in (.36, .58): g.rod((SX - .152, SY + .366, z - .028), (SX - .152, SY + .366, z + .028), .014, iro)
+    g.line([(SX + .115, SY + .375, .42), (SX + .115, SY + .415, .43), (SX + .115, SY + .415, .51), (SX + .115, SY + .375, .52)], .010, cop)
     o = p.part('TubThings', 4600, vox=.0048); PX, PY = .74, -1.22
     o.box((PX, PY, -.05), (.085, .085, 2.05), grain(OAKY, OAKY_D, 2, 60, .6), .018); o.box((PX - .15, PY, 1.84), (.40, .060, .060), grain(OAKY, OAKY_D, 0, 60, .6), .014); o.rod((PX - .02, PY, 1.62), (PX - .20, PY, 1.85), .022, grain(OAKY, OAKY_D, 0, 60, .6))
     o.line([(PX - .29, PY, 1.85), (PX - .29, PY, 1.79), (PX - .275, PY, 1.765), (PX - .30, PY, 1.75)], .009, iro); pat(o, (PX - .10, PY, 1.905), (.20, .038, .026))
@@ -662,7 +665,7 @@ def hottub(p):
     for z, q in ((.05, .121), (.175, .137)): o.torus((bk[0], bk[1], z), q, .007, iro)
     o.line([(bk[0] - .13, bk[1], .215), (bk[0] - .10, bk[1], .33), (bk[0], bk[1], .375), (bk[0] + .10, bk[1], .33), (bk[0] + .13, bk[1], .215)], .009, iro)
     for a0, r_, sx, sy in ((35, .30, 1, 1.3), (-25, .24, .9, 1.2), (150, .30, 1, 1.3), (205, .26, 1, 1.2), (60, .22, 1.2, .9)): a = math.radians(a0); drift(o, math.cos(a) * (TR + .05), math.sin(a) * (TR + .05), r_, sx, sy, .42)
-    p.node('TubWater', (0, 0, TW)); p.node('TubSeat', (-.62, 0, 0)); p.node('TubStep', (0, -1.95, 0)); p.node('TubStove', (SX, SY + .32, .47)); p.node('TubSmoke', (SX, SY, 2.72)); p.node('TubLamp', (PX - .29, PY, 1.75))
+    p.node('TubWater', (0, 0, TW)); p.node('TubSeat', (-.62, 0, 0)); p.node('TubStep', (0, -1.95, 0)); p.node('TubStove', (SX, SY + .36, .47)); p.node('TubSmoke', (SX, SY, 2.72)); p.node('TubLamp', (PX - .29, PY, 1.75))
 
 
 if __name__ == '__main__':
