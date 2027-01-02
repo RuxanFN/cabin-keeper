@@ -11,8 +11,10 @@ uniform vec4 glint_at[GLINTS];   // xyz in the world, w how bright
 
 // What the world shows in direction r (the mirrored view).
 vec3 mirror_sky(vec3 r) {
-	vec3 hor = ck_fog.rgb;
-	vec3 sky = mix(hor, hor * vec3(0.55, 0.70, 1.0), sqrt(clamp(r.y, 0.0, 1.0)));
+	float light = dot(ck_fog.rgb, vec3(0.3, 0.59, 0.11));
+	float dusk = smoothstep(0.0, 0.3, (ck_fog.r - ck_fog.b) / max(light, 0.0001));   // the haze is tan then, the sky over it is not: mirrored alone it made the water muddy
+	vec3 hor = mix(ck_fog.rgb, light * vec3(0.86, 0.96, 1.22), dusk * 0.75);
+	vec3 sky = mix(hor, mix(ck_fog.rgb * vec3(0.55, 0.70, 1.0), light * vec3(0.44, 0.64, 1.15), dusk), sqrt(clamp(r.y, 0.0, 1.0)));
 	float ridge = 0.16 + 0.22 * wq_noise(r.xz / (length(r.xz) + 0.001) * 7.0).x;   // roofs, pines and banks against the sky
 	vec3 bank = mix(hor * vec3(0.16, 0.20, 0.26), hor * 0.55, 1.0 - smoothstep(0.0, 0.05, r.y));   // snow at its foot
 	return mix(bank, sky, smoothstep(ridge - 0.05, ridge + 0.05, r.y));
