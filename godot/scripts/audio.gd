@@ -56,6 +56,8 @@ const MOMENT_SONGS := {
 const MOMENT_WAIT := 8.0   ## s a new moment lasts before the song changes for it ...
 const SONG_LEAST := 40.0   ## ... and s the song before it gets
 var _titles := RECORDS.keys()
+var _menu_songs := []
+var menu_track := -1   ## which of menu_songs() the menu is at
 const BUSES := ["Music", "Ambience", "SFX", "Voice", "UI"]
 const HEARTH := Vector3(0, 0.6, -2.6)   ## inn-local, where 1.0's fire distance is measured from
 const POOL := 12
@@ -580,6 +582,25 @@ func _outside() -> bool:
 
 func record_path(title: String) -> String:
 	return "res://assets/music/" + RECORDS[title]
+
+
+## The menu's music: the whole soundtrack, shuffled once each launch, and never opening with the same song as the launch before.
+func menu_songs() -> Array:
+	if _menu_songs.is_empty():
+		_menu_songs = RECORDS.keys()
+		_menu_songs.shuffle()
+		if _menu_songs[0] == GameState.settings.menu_song:
+			_menu_songs.push_back(_menu_songs.pop_front())
+		GameState.settings.menu_song = _menu_songs[0]
+		GameState.save_settings()
+	return _menu_songs
+
+
+## Plays the menu's next song on `m`; after the last, the first again.
+func next_menu_song(m: AudioStreamPlayer) -> void:
+	menu_track = (menu_track + 1) % menu_songs().size()
+	m.stream = load(record_path(menu_songs()[menu_track]))
+	m.play()
 
 
 ## The gramophone (vinyl.gd) plays this one, once; then the night's own music comes back.
