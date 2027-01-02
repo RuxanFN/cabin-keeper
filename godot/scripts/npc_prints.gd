@@ -55,7 +55,6 @@ var _recent: Array = []
 var _lift := 0.0
 var _mat: ShaderMaterial
 var _wind := 0.4
-var wet: WetPrints   ## 2.0: indoor footfalls leave wet marks near the door instead
 
 
 func _init(the_inn: Node3D = null) -> void:
@@ -70,10 +69,6 @@ func _ready() -> void:
 	var sh := shader()
 	_mat = ShaderMaterial.new()
 	_mat.shader = sh
-	if inn:
-		wet = WetPrints.new()
-		wet.name = "WetPrints"
-		inn.add_child.call_deferred(wet)
 	var i := 0
 	for k in PADS:
 		var mm := MultiMesh.new()
@@ -269,10 +264,7 @@ func print_at(kind: String, x: float, z: float, yaw: float, side := 1.0, sc := V
 		return false
 	var loc: Vector3 = inn.to_local(Vector3(x, 0, z)) if inn else Vector3(x, 0, z)
 	if not _outside(loc.x, loc.z):
-		var ly: float = yaw - (inn.global_rotation.y if inn else 0.0)
-		if wet:
-			wet.mark(kind, loc.x, loc.z, ly, side, sc)
-		return false   # no snow print indoors (the wet mark is a decal of its own)
+		return false
 	var y := 0.0
 	var cell: Variant = null
 	var ps := _snow()

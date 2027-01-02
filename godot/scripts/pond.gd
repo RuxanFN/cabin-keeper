@@ -579,7 +579,8 @@ func _colliders() -> void:
 	_box(DOCK_X - 0.5, DOCK_X + 0.5, DOCK0 - 1.8, DOCK0, 0.19)   # the dock's planks: a step up from the snow or the ice
 	_box(DOCK_X + 0.8, DOCK_X + 1.1, DOCK0 + 0.05, DOCK0 + 0.65)   # the rack
 	_box(BRAZIER_AT.x - 0.3, BRAZIER_AT.x + 0.3, BRAZIER_AT.y - 0.3, BRAZIER_AT.y + 0.3)
-	_box(BRAZIER_AT.x - 1.6, BRAZIER_AT.x - 0.5, BRAZIER_AT.y + 0.1, BRAZIER_AT.y + 0.75)   # the seat and the creel
+	_box(BRAZIER_AT.x - 1.15, BRAZIER_AT.x - 0.35, BRAZIER_AT.y - 0.05, BRAZIER_AT.y + 0.75)   # the seat
+	_box(BRAZIER_AT.x - 1.55, BRAZIER_AT.x - 1.0, BRAZIER_AT.y + 0.35, BRAZIER_AT.y + 0.85)   # the creel
 
 
 ## The ice carries the keeper at its real height; only the open hole stops them, at its cut edge.

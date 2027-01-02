@@ -1007,12 +1007,16 @@ func refresh() -> void:
 	_lived()
 	for g in _gated:
 		var on := gate_open(g.gate)
-		g.node.visible = on
-		for b in g.node.find_children("*", "StaticBody3D", true, false):
-			(b as StaticBody3D).collision_layer = 1 if on else 0
+		_put_out(g.node, on)
 	var show := mini(_pile.size(), int(GameState.n.get("pile", 3)))
 	for i in _pile.size():
-		_pile[i].visible = i < show
+		_put_out(_pile[i], i < show)
+
+
+func _put_out(n: Node3D, on: bool) -> void:
+	n.visible = on
+	for b in n.find_children("*", "StaticBody3D", true, false):
+		(b as StaticBody3D).collision_layer = 1 if on else 0
 
 
 ## The check of the room's layout: the chairs mirror each other across the hearth's middle line and face the fire, the ladder faces the hearth,

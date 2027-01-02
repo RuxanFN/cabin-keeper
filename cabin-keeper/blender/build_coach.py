@@ -60,14 +60,14 @@ def _(c):   # cream boards on the arch
     c.P(lambda x, y, z: np.maximum(np.maximum(np.abs(z - a(x)) - .022 + .008 * (1 - ss(np.abs((x / .14) % 1 - .5) * .14, .003, .012)), np.abs(y) - PITCH / 2), np.abs(x) - W + .01), wood(0xEADFC4, 0xD8C9A6, 5, .4), (-W, W, -PITCH / 2, PITCH / 2, EV - .1, EV + .40), .004)
 @piece('rib', 2.2, 1800, *[(0, WINS[0] + PITCH * (i - .5), 0, 0) for i in range(7)], vox=.0028)
 def _(c): c.P(lambda x, y, z: soft([np.abs(z - arch(x) + .075) - .035, np.abs(y) - .035, np.abs(x) - W + .05], .008), honey, (-W, W, -.04, .04, EV - .15, EV + .40), .008)   # one timber over the joint: as two halves, one on each length, they left a ragged gap
-@piece('bench', 2.0, 2600, *[(g * .67, y - .30, FL, 0) for g in (1, -1) for y in WINS], vox=.0026)
+@piece('bench', 2.0, 2600, *[(g * .63, y - .30, FL, 0) for g in (1, -1) for y in WINS], vox=.0026)
 def _(c):   # looks forward (+Y): plush in a honey frame, a brass grip at the aisle
     b = lambda z: -.13 - .16 * (z - .40)
-    c.box((0, .08, .30), (.78, .50, .10), honey, .02); c.box((0, .10, .38), (.74, .48, .12), plush, .05); [c.ball((x, .30, .455), (.12, .08, .035), plush, .06) for x in (-.24, 0, .24)]
-    c.P(lambda x, y, z: soft([np.abs(x) - .36, np.abs(y - b(z)) - .055 + .018 * (1 - ss(np.hypot((np.abs(x) - .17), (z - .66) % .2 - .1), .01, .06)), np.abs(z - .74) - .34], .03), plush, (-.37, .37, -.30, -.02, .40, 1.10), .01)
-    for g in (-1, 1): c.line([(g * .385, .28, 0), (g * .385, .30, .34), (g * .385, .22, .60), (g * .385, .02, .62)], .026, honey); c.line([(g * .385, -.10, 0), (g * .385, b(.5), .5), (g * .385, b(1.12), 1.12)], .030, honey)
-    c.rod((-.385, b(1.12), 1.12), (.385, b(1.12), 1.12), .032, honey); c.P(lambda x, y, z: soft([np.abs(x) - .37, np.abs(y - b(z) + .068) - .020, np.abs(z - .75) - .33], .010), honey, (-.38, .38, -.38, -.06, .41, 1.09), .008);   # leans with the plush, or the plush came through it
-    [c.line([(s * .33, b(1.12), 1.13), (s * .36, b(1.12), 1.20), (s * .40, b(1.12), 1.13)], .014, BRASS) for s in (-1, 1)]
+    c.box((0, .08, .30), (.86, .50, .10), honey, .02); c.box((0, .10, .38), (.82, .48, .12), plush, .05); [c.ball((x, .30, .455), (.12, .08, .035), plush, .06) for x in (-.27, 0, .27)]
+    c.P(lambda x, y, z: soft([np.abs(x) - .40, np.abs(y - b(z)) - .055 + .018 * (1 - ss(np.hypot((np.abs(x) - .17), (z - .66) % .2 - .1), .01, .06)), np.abs(z - .74) - .34], .03), plush, (-.41, .41, -.30, -.02, .40, 1.10), .01)
+    for g in (-1, 1): c.line([(g * .425, .28, 0), (g * .425, .30, .34), (g * .425, .22, .60), (g * .425, .02, .62)], .026, honey); c.line([(g * .425, -.10, 0), (g * .425, b(.5), .5), (g * .425, b(1.12), 1.12)], .030, honey)
+    c.rod((-.425, b(1.12), 1.12), (.425, b(1.12), 1.12), .032, honey); c.P(lambda x, y, z: soft([np.abs(x) - .41, np.abs(y - b(z) + .068) - .020, np.abs(z - .75) - .33], .010), honey, (-.42, .42, -.38, -.06, .41, 1.09), .008);   # leans with the plush, or the plush came through it
+    [c.line([(s * .37, b(1.12), 1.13), (s * .40, b(1.12), 1.20), (s * .44, b(1.12), 1.13)], .014, BRASS) for s in (-1, 1)]
 def curtain_(c):   # tied back at the sides, a pelmet over them
     for g in (-1, 1): c.P(lambda x, y, z, g=g: soft([np.abs(x - g * (HW + .02 - .10 * ss(z, .28, .95))) - .035 - .085 * ss(np.abs(z - .28), .02, .75), np.abs(y) - .016 - .010 * np.sin(x * 95), np.abs(z - .46) - .52], .010), wood(0xA33A32, 0x7A2622, 20, .4), (min(g * .22, g * .56), max(g * .22, g * .56), -.04, .04, -.08, 1.0), .003); c.torus((g * (HW + .02), 0, .28), .045, .012, BRASS, axis=2)
     c.rod((-HW - .10, 0, .985), (HW + .10, 0, .985), .012, BRASS)

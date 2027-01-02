@@ -276,13 +276,13 @@ func rows(T) -> Array:
 	if n.get("open", false):
 		if not (ringing or stage() == "rang" and now):
 			return []
-		return [TutorialSteps._row("phone", "chat", "Answer the phone", "It's ringing!", "On the wall by the table",
+		return [TutorialSteps._row("phone", "it_chat", "Answer the phone", "It's ringing!", "On the wall by the table",
 			func(): return TutorialSteps.DOOR_AT if T.outside() else AT + Vector3(0.1, 0.42, 0), func(): return stage() != "")]
 	if GameState.tut_active() or n.get("over", false) or not (expected() or stage() == "met" and now):
 		return []
 	return [
-		TutorialSteps._row("station", "house", "Go to the police station", "He's waiting for you", "In town, past Main Street", func(): return _door(T), func(): return stage() == "met" or _near(T)),
-		TutorialSteps._row("moss", "chat", "Talk to Inspector Moss", "Ask about Ada", "At the desk inside", func(): return _desk(T), func(): return stage() == "met")]
+		TutorialSteps._row("station", "it_house", "Go to the police station", "He's waiting for you", "In town, past Main Street", func(): return _door(T), func(): return stage() == "met" or _near(T)),
+		TutorialSteps._row("moss", "it_chat", "Talk to Inspector Moss", "Ask about Ada", "At the desk inside", func(): return _desk(T), func(): return stage() == "met")]
 
 
 func _station(place: String) -> Variant:

@@ -6,18 +6,10 @@ Everything here should be high quality, with no mistakes. **When an item is fini
 ## Playtest of January 1 (Christian, 2027-01-01)
 Christian played `play/jan1` (the merged test build). Split over twelve chats in four tracks; each chat owns one heading below and deletes its own items in its pull request. Rules: `D:\CabinKeeper\chat-rules-2027-01-02.md`. Ideas that are not to be built yet: [[Day and night ideas]].
 
-### A1 hands
-- [ ] Arms still look long, stretched or "off" getting into and out of your car and into bed, and waking up. Find out whether those animations use the updated arms at all, and fix the cause for good
-- [ ] Picking up the first log: the arm jerks into place if you look around. An arm must never jerk or snap into place, whatever you pick up and wherever you look
-- [ ] Holding firewood makes the main fingers look very long: the hand was stretched when only the firewood was meant to grow. Normal mitten, big firewood
-- [ ] Petting Biscuit while looking up and walking forward shows the arm cut off
-- [ ] You wake up holding what you went to sleep with: wake with empty hands
-- [ ] Broom: no pick-up or put-back animation, it is simply in your hand, like the shovel
-- [ ] A marker for where to put back the broom, and the same for the shovel
-- [ ] The paper bag is picked up underhand, then flips to overhand: always overhand
-- [ ] Coins: shinier, with real detail when they are in your hand
-
 ### A2 cutting and soup
+- [ ] FIRST, still wrong in the merged build (Christian, 2027-01-01, "really ugly"): the paper bag is picked up underhand and then flips. The hand comes to it overhand, takes it, and stays just like that
+- [ ] FIRST, same build: firewood turns in midair, teleports into the hand, and the hand then jerks into its normal place. The hand closes on it, lifts it, and that is the hold: no turning, no teleport, no jerk
+- [ ] The same for everything you pick up: once it is in the hand, neither it nor the hand turns or moves into a second pose. Judged by watching the real pickup in the game frame by frame, not by a check alone
 - [ ] The knife rests through the counter
 - [ ] Entering cutting: zoom in first, then pick up the knife (today a cut-off arm is seen grabbing it)
 - [ ] The knife comes down faster
@@ -29,10 +21,12 @@ Christian played `play/jan1` (the merged test build). Split over twelve chats in
 - [ ] A soup progress bar along the bottom while you stir
 - [ ] Stirring has a clear end: it stops when it is done (today you can stir forever)
 - [ ] Seasoning is a 3D minigame, comes every time once you own the spice rack, and never before that
+- [ ] The perfect sounds are back (Christian, 2027-01-02: every pixel minigame turned 3D gets its own perfect sound back). Cutting: `cut_perfect` on a perfect cut, with the chime the pixel board had (`perfect_hit`, every third in a row `perfect_run`). It was taken out on 2026-12-28 for Kevin ("the knife is enough"); Christian wants it back. Stirring and seasoning keep theirs
 - [ ] The broth is just there in the pot: make getting it in something you do, in 3D
 - [ ] Instructions in minigames (the mouse circle on the stir, and every other): only the first time. They come back for the next go after about three mistakes. One shared helper, used by every minigame
 
 ### A3 baking and cocoa
+- [ ] Pouring looks better, for everything that is poured: milk, cream, honey, cocoa, syrup, broth and the like (Christian, 2027-01-01). Each flows as it really does: milk thin and quick, cream a little thicker, honey a slow thick rope that folds and coils where it lands and draws out to a thread as it stops
 - [ ] Taking the cookie tray jerks the arms into place
 - [ ] The tray goes through the mitten
 - [ ] There is already a tray on the counter: you take that very one, put it on the worktop, and the minigame starts there
@@ -40,19 +34,12 @@ Christian played `play/jan1` (the merged test build). Split over twelve chats in
 - [ ] Cocoa: the mug floats, flips round and jerks. Clean it up
 - [ ] The marshmallow minigame comes every time, even when the mug is not full, and the arm no longer hides the marshmallows you drop
 - [ ] A sound for a perfect fill
+- [ ] Perfect sounds stay (Christian, 2027-01-02: every pixel minigame turned 3D gets its own perfect sound back): cocoa pour, rolling and cutting cookies, icing, and any other kitchen minigame made 3D. Each keeps its own sound plus the `perfect_hit` / `perfect_run` chime that `CozyPad.burst` gave it
 - [ ] Holding cookies must not fill your hands: you can cook, serve and carry on with them
 - [ ] Anything that can burn: a burning sound and a little smoke, never overwhelming
 
-### B1 train and taxi
-- [ ] The "Welcome to Maplewood Falls" plane and all birds only in the part where you look out of the window
-- [ ] The keeper's arm sticks through the window
-- [ ] Real birds instead of the goose: they fly in, do something of their own and leave. Nothing follows the train
-- [ ] The taxi ride shows more of the town
-- [ ] Closing the taxi's door: the arm is cut off
-- [ ] The taxi leaves tyre marks in the snow as it drives up
-- [ ] An animation for getting out of the taxi
-
 ### B2 shopping and driving
+- [ ] The taxi cutscene: no fades to black between the views, a sharp cut straight to the next one (Christian, 2027-01-01: the fades give a headache)
 - [ ] The car is sometimes stuck when you get in to go shopping, and only "unstuck" frees it
 - [ ] A route is set on the minimap by itself when you have to go to the grocery, and again for the way home. From now on: any quest that sends you somewhere a route can lead sets it
 - [ ] A new recipe from the upgrades has to be stocked: you go and buy its ingredients
@@ -64,24 +51,15 @@ Christian played `play/jan1` (the merged test build). Split over twelve chats in
 - [ ] The snow modelled along the sides of the roads does not match the real roadside snow's colour
 
 ### B3 windows, doors and light
+- [ ] `--check --only player` fails on the merged build: a right arm is about 1 cm longer than a real one, twice, around the car parking. Probably getting into or out of the car (`car_climb.gd`), not proven
 - [ ] Wiping a window: the camera stays still, only the arm moves
 - [ ] Leaving the window: the arm goes down out of view before the camera moves back (a floating arm today)
 - [ ] Wiping sometimes misses: it clears everything under the cloth, its whole size
 - [ ] Windows are wiped through people and Biscuit: who or what stands in front comes first
 - [ ] Doors left open close by themselves after a while, the cabin's too
-- [ ] Lanterns give weak, odd light: a better light
 - [ ] You can put the lantern down
 - [ ] It is obvious when you have mail (a line in the ledger, or the like)
 - [ ] Turning the sign to Open: the time lapse really runs into night (today night only falls once you are back)
-
-### C1 yard and sweeping
-- [ ] Invisible walls where upgrades will stand later: gone until the thing is really there. Look for every one
-- [ ] You can walk through the fence
-- [ ] The mailbox stands outside the fence
-- [ ] The stone path inside the yard is there from the very start, whatever the cabin's stage
-- [ ] The stone path outside the fence goes
-- [ ] It is clear where to sweep: the whole floor is dusty but only three spots count. Not tedious
-- [ ] Wet footprints are removed entirely
 
 ### C2 firewood and trees
 - [ ] Logs carry over from night to night exactly as they were. None added, none taken away
@@ -90,20 +68,33 @@ Christian played `play/jan1` (the merged test build). Split over twelve chats in
 - [ ] The holder inside the cabin starts empty and can be filled: the same model as in your hand, and a birch log shows as birch
 - [ ] Throwing logs on the fire is a bit faster, not too fast
 - [ ] Splitting logs with the axe is a 3D minigame
+- [ ] The axe keeps its perfect sound in 3D (Christian, 2027-01-02: every pixel minigame turned 3D gets its own perfect sound back): `axe_perfect`, plus the `perfect_hit` / `perfect_run` chime the pixel pad gave it
 - [ ] Felled trees always land inside the fence line
 - [ ] Prompts show the left click, not E, for adding a log, taking the shovel, the axe and the like
 
 ### C3 the pond
+- [ ] The oat sheaf on a pole by the cabin goes, every trace of it (Christian, 2027-01-01: "hay on a stick", "any remnant of that in the game, remove it"): `winter.gd` stage 6 and its line, `Sol_sheaf` in `build_solstice.py` and the model, notes and checks
+- [ ] The two ice lanterns outside the fence by the mailbox go (`winter.gd` stage 3, and its line "lit by the gate")
+- [ ] The mailbox faces the road, not the way in
+- [ ] The mailbox does not say MAIL (`build_clay_props.py`, the same model stands along the road)
+- [ ] Animal tracks look real (Christian, 2027-01-01: "just like one paw" and "just a straight line", it takes you out of the game): a whole set of paws, left and right, front and back, in the gait of that animal, with turns and small differences. Everywhere there are tracks: Biscuit, the lost cat trail of night 7, wild animals, visitors
 - [ ] The ice under the pick really cracks, in high quality, not a white line
 - [ ] The fishing rod can be put back
 - [ ] 3D fishing is too hard and unclear (Christian has not caught one yet): clear directions, more forgiving
 
 ### D3 Biscuit's nights
+- [ ] The cabin's new rank announces Ranger Ike with somebody else's face: that look has no model (`quests_data.gd` "ike"; "no model for look1549140355" in the log of Christian's game, 2027-01-01). Give Ike a body, and check that everyone a rank announces has one
 - [ ] Night 7: a cutscene of Biscuit running away, as good as the others, and only once everyone is fed
 - [ ] Picking up Biscuit and the kitten: both hands, one in each, with a real hold; the lantern arm does not stay out. Putting them down just as good, no teleporting
 - [ ] Biscuit has the bell in the mouth after being put down
 - [ ] Morning of night 8: you mend the broken fence, a satisfying 3D minigame (hammer in nails)
 - [ ] The secret bookcase cannot be opened before night 10. Night 10: a cutscene of Biscuit meowing at it, then it opens. (The demo will end there, in a cut version of its own: **do not build the demo version or its ending yet**)
+
+### E1 metal
+- [ ] All metal in the game shines like metal, none of it flat like plastic (Christian, 2027-01-01). Everything: pots, kettle, knife, axe, shovel, lanterns, stove, hinges, keys, coins, till, signs, railings, lamp posts, the train, tools and town. **Not the car** (Christian): it and the other cars, which share its shine (`car_shine.gd`), stay exactly as they look now. Each its own: polished brass and copper, brushed steel, dark iron with a soft sheen, rust where it is old. To know first: the world has no environment reflections (`car_shine.gd`: only cars get a picture to mirror), and much of the clay carries one metal value for a whole model (`clay_look.gd`, `clay.gdshader`), capped at .3 in `build_cabin_clay.py`. Solve it once in the shared look, not model by model, and measure the frame time. After the twelve chats, for it touches files of all tracks
+
+### E3 cookies in clay
+- [ ] Everything to do with cookies and cookie dough is remodelled in clay, sculpted new by Opus 5.6 (Christian, 2027-01-02: "updated 5.6 clay models"). Still the old models from `build_items.py`: the four baked cookies (`Item_cookie_choc`, `_sugar`, `_snick`, `_ginger`), their raw dough (`Item_dough_*`), the baking tray (`Item_bakingtray`) and the cookie plate (`Item_cookieplate`). Already clay but older, so made again to match: the baking set on the counter (`Treat_cookieset`) and the dough bowl (`Treat_doughbowl`). Also whatever the 3D rolling and cutting (A3) needs: the dough sheet, the rolling pin, the cutters and the shapes they cut. Keep the node names and sizes, so hands, tray and guests still fit, and keep burnt cookies dark (`_burn` in `cocoa.gd` goes by names that begin with "Cookie"). After A3 and D2, which change the same cookies (rolling in 3D, real bites) Then `python tools/bake_clay_icons.py <blender.exe>` from `godot/`, so their pictures follow.
 
 ## Do first
 - [ ] Performance: merge the town's meshes so the processor has less to draw. On Kevin's RTX 4080 SUPER the way into town still has frames of 20 to 34 ms, and town runs at about 100 fps at 1440p. Godot's render thread would help, but it can freeze the game: leave it off (`docs/PERF.md`, "No stutter on the way into town")

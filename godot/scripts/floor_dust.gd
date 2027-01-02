@@ -9,14 +9,15 @@ signal drift_done(i: int, at: Vector3)
 
 const FLOOR := Rect2(-4.0, -2.9, 8.0, 5.9)          ## x, z, and how far
 const RES := Vector2i(240, 177)
-## It lies over the whole floor (Christian, 2026-12-28: not in patches). What has to be swept: x, z, radius. By the door, in the middle, by the
+## It lies over the whole floor (Christian, 2026-12-28: not in patches). What has to be swept: x, z, radius: a real heap of it each, with a warm
+## rim round it till it is done (Christian, 2027-01-01: clear where to sweep). By the door, in the middle, by the
 ## armchair (Kevin, 2026-12-26: not a chore); the gust takes the rest
 const DRIFTS := [[1.5, 1.8, 0.55], [0.0, 0.7, 0.56], [2.15, -0.1, 0.48]]
 const DOOR := Vector3(2.0, 0.0, 3.08)
 const HALF_W := 0.23         ## half the broom's width on the floor, ...
 const HALF_D := 0.075        ## ... and half its depth
-const MOST := 2.4            ## a bank gets no higher than this, it spills to the sides
-const SWEPT := 0.84          ## this much of a drift brushed over, and it is done
+const MOST := 3.2            ## a bank gets no higher than this, it spills to the sides
+const SWEPT := 0.75          ## this much of a drift brushed over, and it is done
 const PRINT := Vector2i(1000, 738)     ## the prints' picture: 8 mm to a dot
 const LEAF := 0
 const BALL := 1         ## a ball of dust: fluff and hair in a tangle
@@ -45,6 +46,8 @@ var _rng := RandomNumberGenerator.new()
 var _wind := -1.0                  ## s since the gust came in
 var _ring := -1.0                  ## s since a drift was done
 var _ring_v := 2.2
+var _swept := -1                   ## the heap that gleam clears away as it runs out
+var _rims := PackedVector4Array()  ## per drift: its middle, its radius, how bright its rim is
 var _feet := {}                    ## who -> [where the last print was, which foot]
 var flew := {}                     ## what the last stroke sent off: kind -> how many (wake.gd plays their sounds)
 var last_leaf := Vector3.INF       ## where a leaf last took off (Biscuit goes for it)
@@ -104,7 +107,7 @@ func _lay() -> void:
 						who = k + 1 if a > 0.5 else 0
 			var i := y * RES.x + x
 			var film := 0.62 + 0.5 * ragged.get_noise_2d(p.x * 0.6 + 40.0, p.y * 0.6)   # everywhere, thicker here and there
-			_d[i * 2] = maxf(film, 0.8 * v) * clampf(minf(minf(x, RES.x - 1 - x), minf(y, RES.y - 1 - y)) / 9.0, 0.0, 1.0)
+			_d[i * 2] = maxf(film, v * (1.9 + 0.7 * ragged.get_noise_2d(p.x * 3.0, p.y * 3.0 + 20.0))) * clampf(minf(minf(x, RES.x - 1 - x), minf(y, RES.y - 1 - y)) / 9.0, 0.0, 1.0)
 			_d[i * 2 + 1] = -100.0
 			_of[i] = who
 			if who:
@@ -127,6 +130,9 @@ func _lay() -> void:
 	_mat.set_shader_parameter("noise", Fx.noise())
 	_mat.set_shader_parameter("size", FLOOR.size)
 	_mat.set_shader_parameter("door", Vector2(DOOR.x, DOOR.z) - FLOOR.get_center())
+	for q in DRIFTS:
+		_rims.append(Vector4(q[0] - FLOOR.get_center().x, q[1] - FLOOR.get_center().y, q[2], 1.0))
+	_mat.set_shader_parameter("rims", _rims)
 	pm.material = _mat
 	mi.mesh = pm
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -200,7 +206,7 @@ func _scatter() -> void:
 			var r := sqrt(_rng.randf()) * float(q[2]) * 1.0
 			var a := _rng.randf() * TAU
 			var at := Vector3(q[0] + cos(a) * r, 0.0, q[1] + sin(a) * r)
-			if i % 4:   # most of it anywhere on the floor
+			if i % 2:   # the rest anywhere on the floor
 				at = Vector3(_rng.randf_range(-3.7, 3.7), 0.0, _rng.randf_range(-2.4, 2.8))
 			var b := {"k": k, "i": i, "p": at, "v": Vector3.ZERO, "w": Vector3.ZERO, "on": false,
 				"yaw": _rng.randf() * TAU, "s": _rng.randf_range(0.7, 1.15) if k == LEAF else _rng.randf_range(0.55, 1.5)}
@@ -366,7 +372,23 @@ func _finish(k: int) -> void:
 			_of[i] = 0
 	var q: Array = DRIFTS[k]
 	_shine(Vector3(q[0], 0.0, q[1]), 2.2)
+	_swept = k
 	drift_done.emit(k, Vector3(q[0], 0.1, q[1]))
+
+
+## What is left of a heap that is done goes with the gleam, `r` m out by now.
+func _clear(k: int, r: float) -> void:
+	var q: Array = DRIFTS[k]
+	r = minf(r, float(q[2]) * 1.6)
+	var a := _at(q[0] - r, q[1] - r)
+	var b := _at(q[0] + r, q[1] + r)
+	for y in range(a.y, b.y + 1):
+		for x in range(a.x, b.x + 1):
+			var c := _spot(y * RES.x + x)
+			if Vector2(c.x - q[0], c.z - q[1]).length() < r:
+				var i := (y * RES.x + x) * 2
+				_d[i] = minf(_d[i], 0.1)
+	_changed = true
 
 
 ## A gleam runs out over the clean boards from here.
@@ -474,8 +496,15 @@ func _process(dt: float) -> void:
 		_ring += dt
 		_mat.set_shader_parameter("ring", _ring * _ring_v)
 		_mat.set_shader_parameter("ring_on", 1.0 - smoothstep(0.5, 1.5, _ring))
+		if _swept >= 0:
+			_clear(_swept, _ring * _ring_v)
+		if _ring > 1.0:
+			_swept = -1
 		if _ring > 1.6 and not gone:
 			_ring = -1.0
+	for k in _rims.size():
+		_rims[k].w = move_toward(_rims[k].w, 1.0 if _left[k] > 0 and not gone else 0.0, dt * 2.5)
+	_mat.set_shader_parameter("rims", _rims)
 	if gone:
 		_blow(dt)
 	else:

@@ -583,4 +583,4 @@ func _set_hand(arm: Node3D, at: Transform3D, left: bool) -> void:
 	var eyes := global_transform * _view
 	var sh := eyes * (Hands.SHOULDER * m)
 	Hands.point(arm, sh)
-	(arm.get_meta("joints") as FpArm).reach((arm.global_transform * Vector3(0, 0, FpArm.WRIST) + sh) * 0.5, sh, true)
+	(arm.get_meta("joints") as FpArm).reach((arm.global_transform * Vector3(0, 0, FpArm.WRIST) + sh) * 0.5, sh)

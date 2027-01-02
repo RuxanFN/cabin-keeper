@@ -15,7 +15,7 @@ const SLIDE := 0.55     ## ... and down a row
 const HIT := 0.45       ## how far into the DAB the paw meets the paper
 const NAP := 45.0       ## s without any progress before Biscuit nods off
 const SAY := 3.2
-const ROW := 18
+const ROW := 22
 const FRAME := Vector2(64, 54)
 const RIGHT := 9        ## off the screen's right edge
 static var bottom := 0.0   ## px down the screen the slip reaches, 0 while it is not there (hud_guest_card.gd keeps below it)
@@ -234,7 +234,7 @@ func _words_w(s: String) -> float:
 func _width() -> float:
 	var w := _words_w(_v.title) + 14.0
 	for r in _v.rows:
-		w = maxf(w, 45.0 + _words_w(r.text) + 5.0)
+		w = maxf(w, 49.0 + _words_w(r.text) + 5.0)
 	return ceilf(w)
 
 
@@ -325,12 +325,12 @@ func _draw_slip() -> void:
 		var mid: float = y + floorf((rh - 2.0) * 0.5)
 		for b in [[9, -5, 11, 1], [9, 5, 11, 1], [8, -4, 1, 9], [20, -4, 1, 9]]:
 			_rect(_slip, b[0], mid + b[1], b[2], b[3], PixelUi.GOLD if here else BOX_EDGE)
-		var pic := PixelUi.icon(r.icon)
+		var pic := PixelUi.icon(r.icon + "_s")
 		var ds := _sz(pic, k)
-		_slip.draw_texture_rect(pic, Rect2((Vector2(32, mid) * k - ds * 0.5).round(), ds), false)
+		_slip.draw_texture_rect(pic, Rect2((Vector2(35, mid) * k - ds * 0.5).round(), ds), false)
 		var d := _done[i]
 		var words: float = y + floorf((rh - 2.0 - 12.0) * 0.5)
-		_text(_slip, r.text, 45, words, TICKED if d >= 1.0 else PixelUi.GOLD_HI if here else PixelUi.CREAM_HI, true)
+		_text(_slip, r.text, 49, words, TICKED if d >= 1.0 else PixelUi.GOLD_HI if here else PixelUi.CREAM_HI, true)
 		if d > 0.0:
 			var paw := _pic("helper_paw")
 			var big := 1.0 + 1.3 * maxf(0.0, 1.0 - d * 5.0)   # pressed on from above, big then its own size

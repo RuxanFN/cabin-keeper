@@ -67,8 +67,8 @@ func _ready() -> void:
 	_rank = 6
 	put("Prop_doghouse", 6.3, 0.6, -0.35)   # 2.0 only: a doghouse by the east wall, its door turned toward the front yard
 	_box(5.8, 6.8, 0.1, 1.1)
-	_rank = 1
-	put("Prop_pathstones", 2.35, 8.225)   # 1.0 placeProp: the flagstones under the path snow, tops under 3.5 cm so the snow covers them
+	_rank = 0
+	put("Prop_pathstones", 2.35, 8.225)   # there from the first night, so you shovel something real: the flagstones under the path snow, tops under 3.5 cm so the snow covers them
 	_rank = 5
 	_arch()
 	_rank = 2
@@ -116,7 +116,7 @@ func _ready() -> void:
 		put(s[0], s[1], s[2], s[3], .9 + fposmod(fposmod(s[1] * 7 + s[2] * 3, 1.0) + 1.0, 1.0) * .3)
 
 
-## The roofed arch over the gate, and a lit lantern under its gable. No collider, like the fence.
+## The roofed arch over the gate, and a lit lantern under its gable. No collider.
 func _arch() -> void:
 	var arch := put("Prop_gatearch", 2.46, YardFence.FZ1)
 	_lantern(arch.find_child("ArchLantern", true, false), 1.1, 6.0, 1.8)
@@ -147,7 +147,7 @@ func _swing_seat() -> void:
 	_swing = s.find_child("SwingSeat", true, false)
 	Swing.hang(_swing, {"length": 1.5, "damp": 0.35, "air": 0.05, "most": 0.09, "axis": Vector3.RIGHT})
 	_lantern(s.find_child("SwingLantern", true, false), 0.9, 4.5, 1.5)
-	_box(SWING.x - 1.12, SWING.x + 1.12, SWING.z - .3, SWING.z + .55)
+	_box(SWING.x - 1.05, SWING.x + 1.05, SWING.z - .3, SWING.z + .55)
 
 
 ## Where the crown of a yard pine goes to be a small pine of its own at FIR: the cut end of its trunk just under the snow.

@@ -527,6 +527,7 @@ func _start_autopilot() -> void:
 	if "--check" in args and from_inn and branch.is_empty() and "--mine" not in args:
 		await CheckRun.part("ambient", func(): return await load("res://scripts/check_ambient.gd").new().run(player, get_parent()))
 		await CheckRun.part("tunnel", func(): return await load("res://scripts/check_tunnel.gd").new().run(self, player, Cellar.inst.get_parent()))
+		await CheckRun.part("solid", func(): return await load("res://scripts/check_solid.gd").new().run(player, Cellar.inst.get_parent()))
 	if "--check" in args and "--mine" in args:
 		_to_mine()
 		return
@@ -819,6 +820,11 @@ func _town_checks(ok: String) -> void:
 	await CheckRun.part("wake", func():   # the first night: the cold inn, its jobs, Walt at the till (check_wake.gd)
 		NightClock.hold = 16.0
 		var wrong: String = await CheckWake.run(get_parent().get_node("Inn"), player)
+		NightClock.hold = -1.0
+		return wrong)
+	await CheckRun.part("hands", func():   # nothing you take, throw or pat makes a hand jump or shows its sleeve's end, wherever you look (check_hands.gd)
+		NightClock.hold = 16.0
+		var wrong: String = await CheckHands.run(get_parent().get_node("Inn"), player)
 		NightClock.hold = -1.0
 		return wrong)
 	await CheckRun.part("arcade", func(): return await town.get_node("Arcade").check(player))   # arcade.gd: walk in, play every cabinet and the claw, trade tickets

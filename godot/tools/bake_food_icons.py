@@ -1,11 +1,13 @@
 """Draws the town food's pictures for the menus and the hotbar: assets/px/fd_<id>.png, from the clay models in
 assets/models/food.glb and carnival_food.glb. Blender renders each whole thing (with its drink in), then it is shrunk to the 26x26 grid the other
-icons use, held to a few colours, and given their dark outline and shadow (bake_item_icons.py's Pen).
+icons use, held to a few colours, and given their dark outline and shadow (bake_shop_icons.py's Pen).
 Run from godot/ after blender/build_food.py: python tools/bake_food_icons.py <blender.exe> [preview.png]   (needs Pillow)"""
 import subprocess, sys, tempfile, os, glob
 from PIL import Image, ImageEnhance
 sys.path.insert(0, os.path.dirname(__file__))
-from bake_item_icons import Pen
+import bake_shop_icons
+from bake_shop_icons import Pen
+bake_shop_icons.SHADE = "#24150F"   # the shop's shadow falls on paper; these hang over the scene and on wood
 
 RENDER = r'''
 import bpy, sys, os
@@ -42,15 +44,10 @@ def icon(path):
     rgb = rgb.quantize(12, Image.MEDIANCUT, dither=Image.Dither.NONE).convert('RGB')
     p = Pen(); p.im.paste(rgb, mask=a); return p.done()
 
-def ticket():   # the one thing on a menu with no clay model
-    p = Pen(); p.p([(2, 11), (20, 5), (24, 15), (6, 21)], '#F0A040').l([(2, 11), (20, 5)], '#FFD074').l([(6, 21), (24, 15)], '#C8702E').l([(16, 7), (20, 16)], '#C8702E')
-    p.l([(7, 12), (13, 10)], '#8A2433').l([(8, 15), (14, 13)], '#8A2433').l([(9, 18), (12, 17)], '#8A2433'); return p.done()
-
 if __name__ == '__main__':
     tmp = tempfile.mkdtemp()
     subprocess.run([sys.argv[1], '-b', '--factory-startup', '--python-exit-code', '1', '--python-expr', RENDER, '--', tmp], check=True, stdout=subprocess.DEVNULL)
     ims = {os.path.basename(f)[:-4]: icon(f) for f in sorted(glob.glob(tmp + '/*.png'))}
-    ims['ticket'] = ticket()
     for n, im in ims.items(): im.save(f'assets/px/fd_{n}.png')
     if len(sys.argv) > 2:
         sheet = Image.new('RGB', (8 * 180, -(-len(ims) // 8) * 190), '#F6EBD0')

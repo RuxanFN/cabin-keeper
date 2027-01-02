@@ -7,14 +7,21 @@ extends Skeleton3D
 
 const WRIST := 0.062      ## along the arm, in its own (unscaled) metres
 const ELBOW := 0.245
-const END := 0.47
-## As long as an arm is ever drawn, hand to shoulder, in the same measure: drawn at 0.92 (bed, car, tunnel) that is the keeper's own arm, 0.62 m. What is
+const END := 0.69        ## where the modelled sleeve stops: past any shoulder, so it is only ever bent, never drawn out (keeper_arms.py sleeve)
+const THICK := 0.065     ## m from its middle to the outside of the sleeve there
+const UPPER := 0.225     ## the elbow on to the shoulder, where an arm bends by `elbow_at`
+## As far as a hand is ever from its shoulder, in the same measure: drawn at 0.92 (bed, car, tunnel) that is the keeper's own arm, 0.62 m. What is
 ## farther off than that is reached by leaning to it, never by a longer sleeve (Christian, 2027-01-01).
 const LONG := 0.674
+## The most of an arm drawn in the world (0.92) that is ever seen at once: the forearm and no more, so lean in and look up a little rather than down a
+## whole sleeve. On foot, drawn larger, it is always far less.
+const SHOWN := 0.45
 const SOFT_WRIST := 0.022 ## how far either side of a joint the cloth shares the bend
 const SOFT_ELBOW := 0.075
 ## hand, half the wrist's bend, forearm, half the elbow's, upper arm: a half-way bone at each joint keeps the sleeve round there
 const AT := [0.0, WRIST, WRIST, ELBOW, ELBOW]
+
+var far := 0.0           ## how far off the shoulder is it was bent to last, from its hand (0: held straight, to none)
 
 static var _meshes := {}  ## the arm's meshes with weights, by the mesh they were made from
 
@@ -67,9 +74,9 @@ static func _weighted(from: Mesh) -> ArrayMesh:
 
 
 ## Where the elbow goes for a wrist at `w` and a shoulder at `sh`, bending toward `pole`; `k` is the arm's scale.
-static func elbow_at(w: Vector3, sh: Vector3, pole: Vector3, k: float) -> Vector3:
+static func elbow_at(w: Vector3, sh: Vector3, pole: Vector3, k: float, above := UPPER) -> Vector3:
 	var fore := (ELBOW - WRIST) * k
-	var upper := (END - ELBOW) * k
+	var upper := above * k
 	var d := sh - w
 	var l := clampf(d.length(), absf(fore - upper) + 0.02, fore + upper - 0.002)
 	var ax := d.normalized()
@@ -78,39 +85,43 @@ static func elbow_at(w: Vector3, sh: Vector3, pole: Vector3, k: float) -> Vector
 	return w + ax * along + out * sqrt(maxf(0.0, fore * fore - along * along))
 
 
-## Bend to the elbow at `elbow` and on toward the shoulder at `sh` (global). The arm node itself is the hand. `draw_out`: a shoulder farther
-## than the modelled sleeve is long draws it out to there, so its end never shows, but never past LONG.
-func reach(elbow: Vector3, sh: Vector3, draw_out := false) -> void:
+## Bend to the elbow at `elbow` and on toward the shoulder at `sh` (global) and past it. The arm node itself is the hand.
+func reach(elbow: Vector3, sh: Vector3) -> void:
 	var inv := (get_parent() as Node3D).global_transform.affine_inverse()
 	var w := Vector3(0, 0, WRIST)
 	var e := inv * elbow
 	var fore := Quaternion(Vector3.BACK, (e - w).normalized())
 	var up := Quaternion(fore * Vector3.BACK, (inv * sh - e).normalized()) * fore
-	var k := clampf((inv * sh - w).length() / (END - WRIST), 1.0, (LONG - WRIST) / (END - WRIST)) if draw_out else 1.0
-	var at := w + fore * Vector3(0, 0, (ELBOW - WRIST) * k)
+	var at := w + fore * Vector3(0, 0, ELBOW - WRIST)
 	_pose(1, Quaternion.IDENTITY.slerp(fore, 0.5), w)
 	_pose(2, fore, w)
 	_pose(3, fore.slerp(up, 0.5), at)
 	_pose(4, up, at)
-	for i in [2, 3, 4]:
-		set_bone_pose_scale(i, Vector3(1, 1, k))
+	far = w.length() + (inv * sh - w).length()
+
+
+## Where the elbow hangs for arm `a`'s wrist at `w` and its shoulder at `sh`: below the line between them and a little outward, as your own does, so the
+## forearm drops away out of the picture instead of a whole straight arm lying across it.
+static func hang(a: Node3D, w: Vector3, sh: Vector3, k: float) -> Vector3:
+	var out := (w - sh).cross(Vector3.UP).normalized() * (-1.0 if a.name == &"armL" else 1.0)
+	return elbow_at(w, sh, Vector3.DOWN + out * 0.4, k, LONG - ELBOW)
 
 
 ## Arm `a` (made with Hands._make_arm, a fist) with its hand round what is at `at`, the thumb toward `thumb`, and its sleeve drawn back to the shoulder
-## at `sh` (global), out of sight behind your eyes. For the back of the hand to be up, a thumb points inward, toward the other hand.
-static func hold(a: Node3D, at: Vector3, thumb: Vector3, sh: Vector3, k: float) -> void:
+## at `sh` (global), out of sight behind your eyes; `hangs`: the elbow drops, where there is nothing under it to go through. For the back of the hand to be up, a thumb points inward, toward the other hand.
+static func hold(a: Node3D, at: Vector3, thumb: Vector3, sh: Vector3, k: float, hangs := false) -> void:
 	var side := -1.0 if a.name == &"armL" else 1.0
-	var b := Hands._grip_frame(thumb * side, sh - at, 1.0) * Basis.from_scale(Vector3(side, 1, 1) * k)
+	var b := Hands._grip_frame(thumb * side, (hang(a, at, sh, k) if hangs else sh) - at, 1.0) * Basis.from_scale(Vector3(side, 1, 1) * k)
 	a.global_transform = Transform3D(b, at - b * (a.get_meta("cup") as Vector3))
-	(a.get_node(^"Joints") as FpArm).reach(a.global_transform * Vector3(0, 0, WRIST) * 0.5 + sh * 0.5, sh, true)
+	var w := a.global_transform * Vector3(0, 0, WRIST)
+	(a.get_node(^"Joints") as FpArm).reach(hang(a, w, sh, k) if hangs else (w + sh) * 0.5, sh)
 
 
-## Held straight, the sleeve drawn out until it ends `to` along the arm. The hand and its cuff stay as they are.
-func stretch(to: float) -> void:
-	var k := (to - WRIST) / (END - WRIST)
+## Held straight, hand to shoulder.
+func straight() -> void:
+	far = 0.0
 	for i in range(1, AT.size()):
-		_pose(i, Quaternion.IDENTITY, Vector3(0, 0, WRIST + (AT[i] - WRIST) * k))
-		set_bone_pose_scale(i, Vector3(1, 1, 1.0 if i == 1 else k))
+		_pose(i, Quaternion.IDENTITY, Vector3(0, 0, AT[i]))
 
 
 func _pose(i: int, q: Quaternion, at: Vector3) -> void:
@@ -118,14 +129,26 @@ func _pose(i: int, q: Quaternion, at: Vector3) -> void:
 	set_bone_pose_position(i, at)
 
 
-## How long arm `a` is drawn now, in metres: from the middle of its hand by the wrist and the elbow to the sleeve's end.
+## How far arm `a`'s hand is from its shoulder now, in metres.
 static func long(a: Node3D) -> float:
+	return (a.get_node(^"Joints") as FpArm).far * a.global_basis.z.length()
+
+
+## How much of arm `a` is in the picture, from the middle of its hand on toward the shoulder, in the model's own measure (its drawn size divided out).
+static func seen(a: Node3D) -> float:
+	var cam := a.get_viewport().get_camera_3d()
 	var s := a.get_node(^"Joints") as FpArm
+	var to := cam.get_global_transform_interpolated().affine_inverse() * a.get_global_transform_interpolated()
 	var at := [Vector3.ZERO, s.get_bone_global_pose(2).origin, s.get_bone_global_pose(4).origin, s.end()]
+	var tall := tan(deg_to_rad(cam.fov * 0.5))
+	var wide := tall * a.get_viewport().get_visible_rect().size.aspect()
 	var sum := 0.0
 	for i in 3:
-		sum += (at[i] as Vector3).distance_to(at[i + 1])
-	return sum * a.global_basis.z.length()
+		for k in 24:
+			var p: Vector3 = to * (at[i] as Vector3).lerp(at[i + 1], (k + 0.5) / 24.0)
+			if -p.z > cam.near and absf(p.x) < wide * -p.z and absf(p.y) < tall * -p.z:
+				sum += (at[i] as Vector3).distance_to(at[i + 1]) / 24.0
+	return sum
 
 
 ## Where its sleeve ends now, in the arm's own space.
@@ -133,7 +156,8 @@ func end() -> Vector3:
 	return get_bone_global_pose(AT.size() - 1) * Vector3(0, 0, END - ELBOW)
 
 
-## The checks: what is wrong with an arm you see ("" if nothing): it is longer than a real one, or its sleeve is seen to end in the air.
+## The checks: what is wrong with an arm you see ("" if nothing): its hand is farther from its shoulder than a real one, its cloth is pulled out of
+## shape, or its sleeve is seen to end in the air.
 static func wrong(a: Node3D) -> String:
 	if a == null or not a.is_visible_in_tree() or not a.has_node(^"Joints"):
 		return ""
@@ -141,14 +165,21 @@ static func wrong(a: Node3D) -> String:
 	if LONG * a.get_global_transform_interpolated().basis.z.length() < 0.05:   # drawn in to nothing, as what you hold is while you change it
 		return ""
 	if long(a) > most + 0.005:
-		return "an arm is drawn %.2f m long, and a real one is %.2f" % [long(a), most]
+		return "a hand is %.2f m from its shoulder, and a real arm is %.2f" % [long(a), most]
+	var j := a.get_node(^"Joints") as FpArm
+	for i in AT.size():
+		if not j.get_bone_pose_scale(i).is_equal_approx(Vector3.ONE):
+			return "its sleeve is stretched %s" % j.get_bone_pose_scale(i)
 	var cam := a.get_viewport().get_camera_3d()
 	if cam == null:
 		return ""
+	if seen(a) > SHOWN:
+		return "you look down a whole sleeve, %.2f of it" % seen(a)
 	# both where they are drawn: on a sled at speed a physics step's place is 20 cm from the picture's
 	var at := cam.get_global_transform_interpolated().affine_inverse() * a.get_global_transform_interpolated() * (a.get_node(^"Joints") as FpArm).end()
 	var up := tan(deg_to_rad(cam.fov * 0.5)) * -at.z
-	if -at.z > cam.near and absf(at.y) < up and absf(at.x) < up * a.get_viewport().get_visible_rect().size.aspect():
+	var wide := THICK * a.global_basis.z.length()   # the whole of its round end, not only its middle
+	if -at.z > cam.near and absf(at.y) < up + wide and absf(at.x) < up * a.get_viewport().get_visible_rect().size.aspect() + wide:
 		return "a sleeve ends in the picture, at %s from your eyes" % at
 	return ""
 
