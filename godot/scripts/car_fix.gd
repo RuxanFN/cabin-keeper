@@ -541,7 +541,7 @@ func _work_hands(lid: float) -> void:
 		_place_lead(_boot_at() if on else LOOSE)
 	if _arms == null:
 		return
-	_arms.glow.light_energy = lerpf(0.32, 0.11, smoothstep(-0.05, 0.2, NightSky.sun_now.y)) * view.seen
+	_arms.glow.light_energy = lerpf(0.28, 0.11, smoothstep(-0.05, 0.2, NightSky.sun_now.y)) * view.seen
 	_arms.glow.global_position = model.global_transform * (_eye.lerp(_look, 0.35) + Vector3(0, 0.10, -0.12))
 	for a in [_pinch, _gas_hand, _fist, _hold]:
 		if a:
@@ -591,6 +591,9 @@ func _hold_wrench(jaw: Vector3, handle: Vector3, face: Vector3, away: Vector3) -
 		w.global_position += palm - w.global_transform * GRIP
 	if _fist:
 		_grasp(_fist, w.global_transform * GRIP, -w.global_basis.z)
+		if not view.is_position_in_frustum(w.global_transform * GRIP):   # never the jaw or the sleeve on its own: both show once your fist does
+			w.visible = false
+			_fist.visible = false
 
 
 func _wrench_at(jaw: Vector3, handle: Vector3, face: Vector3) -> Transform3D:

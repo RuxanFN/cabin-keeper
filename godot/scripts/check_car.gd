@@ -792,9 +792,14 @@ func _parts_run(rider: Node3D) -> String:
 	if CarTrunk.away("axe") or not GameState.g.hasAxe:
 		return "the axe did not come back out of the trunk"
 	tk.toggle()
-	await _secs(1.0)
-	if not tk._snd.playing or not tk._snd.stream.resource_path.ends_with("trunk_close.wav"):
+	var slam := false   # watched, not looked at once: the sound runs in real time, and on a busy PC it was over, or still to come
+	var by := Time.get_ticks_msec() + 5000
+	while not slam and Time.get_ticks_msec() < by:
+		await get_tree().process_frame
+		slam = tk._snd.playing and tk._snd.stream.resource_path.ends_with("trunk_close.wav")
+	if not slam:
 		return "the trunk shut without its slam"
+	await _secs(1.0)
 	var br: CarBrush = _car.brush
 	var left0 := br.left()
 	for x in range(-6, 7):
