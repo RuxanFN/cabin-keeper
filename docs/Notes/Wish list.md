@@ -57,6 +57,11 @@ Picked by Kevin from a list of ideas. The secret cellar is built: [[2026-12-31-s
 - [ ] **Guests who aren't who they say:** a "salesman" with perfect boots and no samples. Notice the clues in their bag, hands and stories, and guess. Guess right for their real story and something rare
 - [ ] **Everybody up, it's the lights:** on a rare night of huge northern lights, ring a bell and the guests come out in quilts. One group photo, which hangs on your wall for good
 
+## Big payoffs (Kevin, 2027-01-02)
+Picked by Kevin from a list of ideas. Each needs a short design first.
+
+- [ ] **Coin-by-coin morning:** last night's money lands in stacks, one guest at a time, the sound rising in pitch, the biggest tipper last. Beat your record and the stack topples over
+
 ## Mornings (Kevin, 2027-01-01)
 - [ ] **Breakfast and goodbyes:** wake with the guests still there, make them breakfast, then they sign the guest book, wave from the gate and drive off. Two pull requests, goodbyes first. Design: [[2027-01-01-breakfast-and-goodbyes-design]]
 

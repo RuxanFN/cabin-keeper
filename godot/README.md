@@ -1613,6 +1613,28 @@ Models: `clay_ski.glb` (lift), `clay_ski_lodge.glb`, `clay_ski_yard.glb`, `clay_
 - **Clouds:** the noise is baked (`assets/cloud_noise.res`, `tools/bake_cloud_noise.gd`); they are drawn at a quarter of the size, in 20 steps.
 - **Models a script cuts up on import** (`import_blocks.gd`) are never copied between worktrees by `refresh_main.mjs`: whole ones once got into every folder, and the town drew all of its ground in every frame.
 
+### The tip jar (Kevin, 2027-01-02)
+- **`tip_jar.gd` (`TipJar`, a child of the inn, on the free end of the counter by the sink):** from the second night a guest you fed tosses change into it (`change(g)`, 3 to 7 coins, on top of the morning's tips). Full, E leans you in (`CloseView`), E swings the hammer, three E sweep the coins in, and the next jar (`JARS`) is set down. Design: `docs/superpowers/specs/2027-01-02-tip-jar-design.md`.
+- **Saved:** `g.tipJar` {n, size, due}. `due` is what lies on the counter: quit halfway and it is paid on loading, so no coin is ever lost or paid twice.
+- **The spill** is its own small sum (`_tumble`: fall, bounce, slide, lie on a heap), not physics bodies: up to 240 coins in one `MultiMesh`. `ROOM` is the bare counter; change it if the sink or the crock moves.
+- **Models:** `blender/build_payoffs.py -- payoffs` (jars, hammer, glass, coin, and the purse and rockets). **Sounds:** `PAYOFFS` in `tools/pad_sounds/sounds.py`. Recorded with Astra 2027-01-02; `Sfx.either(new, old)` falls back to the nearest older recording if one is missing. `coins_big` and `jackpot` play over the smash.
+- **Check:** `-- --check --only tip_jar`. **Pictures:** `-- --inn --all-up --payoff-shots <dir> jar`.
+
+### The golden guest (Kevin, 2027-01-02)
+- **`golden_guest.gd` (`GoldenGuest`, a child of `Guests`):** about one plain night in eight from night 5 (`due`, `come`), somebody from `WHO` takes a seat. They are ordinary guests with `data.gold` and one extra need, `data.wish`, in the same tables as every other need (`D.NEEDS`, `NEED_PX`, `NEED_FAIL`, `NbContent.need_info`). Design: `docs/superpowers/specs/2027-01-02-golden-guest-design.md`.
+- **The wishes:** `snowball` (`Snowballs._hit_person` asks `GoldenGuest.hit`), `hush` (seated near him, no talk, 20 s; counted in `comp_t`), `plain` (`Guest.receive` asks `tasted`: a "plain" bowl, so no stirring stars and no spices).
+- **The purse** is paid as your mitten catches it. The guest's meta `purse` says it has been paid and is in the night's save; quit before that and it is tossed again.
+- **The light round the door:** `shaders/gold_leak.gdshader` on four quads, two lights without shadows, only while they knock.
+- **To add one:** a line in `WHO` with a wish of its own, and their voice in `assets/sfx/voices/index.json`. Icons: `tools/draw_wish_icons.py`. **Sounds:** `gold_*` in `PAYOFFS` (`tools/pad_sounds/sounds.py`).
+- **Check:** `-- --check --only golden_guest`. **Pictures:** `-- --inn --all-up --payoff-shots <dir> gold`.
+
+### Fireworks (Kevin, 2027-01-02)
+- **`fireworks.gd` (`Fireworks`, a child of the inn, added by `mountain_inn.gd`):** the firehouse in town sells rockets (`Shop.EAST.fire`, `hud._buy`), they stand in a red box on the cabin's porch, E plants one in open snow within `FAR` of the cabin, E strikes a match to it (`MatchStrike`). Not under a roof, not in a blizzard. Design: `docs/superpowers/specs/2027-01-02-fireworks-design.md`.
+- **Saved:** `g.rockets`, every rocket whose fuse is not lit yet. Those in your hand (`n.rocketHand`) or standing in the snow still count, so none is lost by quitting.
+- **A burst** is one mesh and one draw call: `_mesh(kind)` holds each star's speed, `shaders/firework.gdshader` works out its path and tail from `age`. A new kind is a line in `KINDS`. Three lights without shadows are shared by all bursts.
+- **The guests:** whoever sits waiting walks out (`g.loo` with `show`, so everything that knows a guest is out at the porta-potty knows this too; `Potties.tick_guest` hands them to `walk`), loses no patience meanwhile, cheers, goes back in and puts 2 coins in the tip jar.
+- **Sounds:** `rocket_*`, `fuse_fizz`, `fw_*` in `PAYOFFS` (see the tip jar); the launch has `sled_air` and `whoosh` under it. **Check:** `-- --check --only fireworks`. **Pictures:** `-- --inn --all-up --payoff-shots <dir> rockets` (the whole way) or `bursts` (each kind), with `fog` for a foggy night.
+
 ### The secret cellar (Kevin, 2026-12-31)
 - **`cellar.gd` (`Cellar`, a child of the inn):** the bookcase, the trapdoor, the cellar under the cabin and the cider. Design: `docs/superpowers/specs/2026-12-31-secret-cellar-design.md`.
 - **The trapdoor** is the floor's own boards: `Cellar.cut` splits the shell's `Floor*` surfaces along `HOLE` when the inn is built (`inn.gd prepare`, after the colliders). The rest hangs under the shell as `Cabin_floor`, the leaf as `HatchHinge`, so Decorate still paints both. The colliders are never cut: the floor is solid for everyone, always. Keep `HOLE` and `X0..Z1` in the Blender script the same, and nothing standing on it.

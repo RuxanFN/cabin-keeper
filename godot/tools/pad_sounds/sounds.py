@@ -341,7 +341,9 @@ DROP = {'crystal_chime': [1], 'roof_slide': [0, 1], 'above_bed': [0, 1, 3], 'abo
         'axe_miss': [0], 'axe_perfect': [2], 'fell_deep': [0], 'cut_crisp': [1], 'batter': [2, 4], 'coffee_bloom': [0], 'pan_scrape': [2], 'pie_berry': [3, 4], 'beans_in': [3], 'pick_take': [4],
         'sled_push': [2], 'sled_stop': [1], 'bowl_spoon': [1, 3], 'eat_soup': [0, 1], 'swim_stroke': [0, 1], 'swim_out': [0, 1],
         'arc_print': [1], 'shovel_toss': [2],
-        'wood': [3], 'thock': [2], 'flip': [3], 'purr': [0], 'page_down': [0, 3], 'extra_tip': [2], 'ledger_pay': [2], 'meow_long': [1], 'creak_small': [2]}
+        'wood': [3], 'thock': [2], 'flip': [3], 'purr': [0], 'page_down': [0, 3], 'extra_tip': [2], 'ledger_pay': [2], 'meow_long': [1], 'creak_small': [2],
+        'rocket_up': [2], 'jar_smash': [1], 'gold_knock': [0]}   # two knocks a whole second apart: her arm knocks quicker (guest.gd KNOCKS)
+SKIP = {'fuse_fizz': .7, 'fw_crackle': .15}   # s off the front of each take: the fuse catching (the match is heard already) and the burst before the crackle (fw_boom is that)
 CELLAR = {   # the hidden trapdoor and what is under it (Kevin, 2026-12-31; scripts/cellar.gd)
     'book_tip': (2, 1.4, 'a thick old leather book pulled by its spine and tipped out of a tightly packed wooden shelf, leather sliding, ending in one clear small metal click of a hidden latch'),
     'secret_gears': (2, 3.0, 'old iron clockwork hidden inside a wooden bookcase coming to life: gears ratcheting, a chain running over a wheel, a heavy counterweight sinking, muffled by wood, ending in a firm clunk'),
@@ -419,9 +421,26 @@ DAWN = {   # the night goes by and you wake (Kevin, 2027-01-02; scripts/night_fl
     'wake_up': (2, 3.0, 'a thick soft quilt being slowly pushed back on a wooden bed: warm heavy cotton rustling and folding over, close and clear, unhurried, then one tiny creak of the bed. No breathing, no voice'),
 }
 
-WHOLE = ['stove_tick', 'mouse_wall', 'woodpecker', 'geese', 'plow_far', 'above_steps', 'library_cough', 'puppy_whine', 'cutlery', 'cellar_drip', 'dawn_birds', 'wake_up']   # one take to a clip, as many clips as takes: side by side in one clip they came out thin or ran together. Codex listened to each and kept the good ones
+PAYOFFS = {   # the tip jar, the golden guest and the fireworks (Kevin, 2027-01-02). Money and prizes loud and punchy
+    'tip_clink': (5, .9, 'one brass coin tossed into a big glass jar that already holds some coins: a bright glass clink and a tiny rattle as it settles'),
+    'jar_rattle': (3, 1.2, 'a big glass jar brim full of brass coins given a little shake, rich heavy jingling against thick glass'),
+    'jar_smash': (3, 2.6, 'a big thick glass jar full to the brim with hundreds of heavy brass coins is smashed: one hard punchy bright glass burst, and in the same moment a loud dense rush of coins pouring out over a wooden counter for two full seconds, jingling, as loud as the glass, a few last coins spinning to rest'),
+    'jar_set': (2, .9, 'an empty heavy glass jar set down on a wooden counter, a solid hollow glassy thunk'),
+    'coins_sweep': (3, 1.4, 'a big heap of brass coins swept together over a wooden counter by a hand, rich heavy rattling slide'),
+    'gold_knock': (2, 3.0, 'two slow deep stately knocks half a second apart on a heavy wooden cabin door, each followed by a soft warm shimmer of tiny golden bells'),
+    'gold_enter': (1, 4.0, 'a warm magical swell of small golden bells and soft harp, rising gently and glittering away'),
+    'gold_pay': (3, 1.8, 'a heavy bag bursting with hundreds of gold coins caught in the hand, just once: a loud dense bright jingling crunch of many coins that rings out and settles'),
+    'rocket_plant': (3, .9, 'a thin wooden stick pushed firmly down into packed snow, a short crunchy squeak'),
+    'fuse_fizz': (2, 4.2, 'a firework fuse catching and then burning for four seconds, a lively close fizzing hiss with tiny crackles, never stopping till the end'),
+    'rocket_up': (4, 2.2, 'a small firework rocket launching: a fierce rushing hiss of burning powder that starts at full strength and lasts for two whole seconds, with a thin rising whistle in it, growing steadily fainter as it climbs far away into the sky. It only flies away: no pop, no bang, no impact, no explosion'),
+    'fw_boom': (5, 4.0, 'a big firework shell bursting high over a mountain valley at night, one deep round chest-thumping boom with a long soft echo rolling off the mountains'),
+    'fw_crackle': (4, 2.6, 'hundreds of tiny firework stars crackling and popping high in the night sky, a glittering shower that thins out to nothing'),
+}
 
-ALL = {**WOOD, **HEARTH, **SWEETS, **LIFE, **ARCADE, **WORLD, **FIRST_NIGHT, **SWEEP, **SNOW_GLASS, **HOUSE, **OUTDOORS, **REWARDS, **LOOPS, **SKI, **CELLAR, **TUNNEL, **CAR, **RANK, **ZIP, **KENNEL, **AMBIENT, **DAWN}
+WHOLE = ['stove_tick', 'mouse_wall', 'woodpecker', 'geese', 'plow_far', 'above_steps', 'library_cough', 'puppy_whine', 'cutlery', 'cellar_drip', 'dawn_birds', 'wake_up', 'jar_smash', 'gold_enter', 'gold_knock', 'fw_boom', 'fuse_fizz', 'gold_pay', 'rocket_up']   # one take to a clip, as many clips as takes: side by side in one clip they came out thin or ran together. Codex listened to each and kept the good ones
+HITS = ['jar_smash', 'gold_knock', 'gold_pay', 'fw_boom', 'rocket_up']   # of those, the ones cut right at the hit
+
+ALL = {**WOOD, **HEARTH, **SWEETS, **LIFE, **ARCADE, **WORLD, **FIRST_NIGHT, **SWEEP, **SNOW_GLASS, **HOUSE, **OUTDOORS, **REWARDS, **LOOPS, **SKI, **CELLAR, **TUNNEL, **CAR, **RANK, **ZIP, **KENNEL, **AMBIENT, **DAWN, **PAYOFFS}
 NOTES = [523.25, 587.33, 659.26, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0, 2093.0]
 FIRST = .5   # seconds before the first take
 

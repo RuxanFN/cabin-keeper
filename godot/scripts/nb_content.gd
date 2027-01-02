@@ -224,6 +224,8 @@ static func need_info(g, k: String) -> Dictionary:
 			return {"title": "Sweet tooth", "how": how}
 		"music":
 			return {"title": "Wants some music", "how": "Play a record by the bed"}
+		"snowball", "hush", "plain":
+			return GoldenGuest.how(g)
 	return {"title": k, "how": ""}
 
 

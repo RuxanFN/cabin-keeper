@@ -59,6 +59,8 @@ const EAST := {
 		{"id": "lost", "name": "Look through the lost and found", "price": 0, "drink": "lost", "line": "Eleven left mittens and a trombone. Quiet week."},
 	],
 	"fire": [
+		{"id": "rocket", "name": "Firework rocket", "price": 8, "rockets": 1},   # they sell them for a new hose: fireworks.gd
+		{"id": "rockets", "name": "Box of six rockets", "price": 40, "rockets": 6},
 		{"id": "chili", "name": "Bowl of station chili", "price": 1, "food": true, "line": "Hot enough to need a fire crew. Handy, that."},
 		{"id": "engine", "name": "Admire the engine", "price": 0, "drink": "engine", "line": "Polished so bright I can see my hat in it."},
 	],
@@ -74,7 +76,7 @@ const EAST := {
 		{"id": "magazine", "name": "Read an old magazine", "price": 0, "drink": "magazine", "line": "Ten Tips for a Perfect Snowman. It's from eleven winters ago. Still sound."},
 	],
 }
-const PROMPTS := {"pets": "E: ask", "police": "E: ask", "fire": "E: look",
+const PROMPTS := {"pets": "E: ask", "police": "E: ask", "fire": "E: ask",
 	"music": "E: ask", "doctor": "E: talk"}
 
 ## Dressing meshes nobody walks into (static_collision.gd build() skips names starting with these): their hulls slowed the
