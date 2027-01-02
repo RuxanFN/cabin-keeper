@@ -1271,7 +1271,7 @@ func update_needs(dt: float, t: float) -> void:
 			rate *= 0.5
 		if GameState.settings.get("gentle", false):
 			rate *= GENTLE
-		if mgr.frozen or GameState.n.get("clockHeld", false):
+		if mgr.frozen or GameState.n.get("clockHeld", false) or loo != null and loo.has("show"):   # nor while they watch the fireworks
 			rate = 0.0   # nobody runs out of patience while you talk to someone or learn
 		needs[k].t -= dt * rate
 		if needs[k].t <= 0.0:

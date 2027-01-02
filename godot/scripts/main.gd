@@ -207,7 +207,7 @@ func _offer(player: Node3D, at: Vector3) -> Array:
 func _check_inn_use() -> void:
 	var player: Node = $Player
 	if CheckRun.only() in [PackedStringArray(["treats"]), PackedStringArray(["cocoa"]), PackedStringArray(["player"]), PackedStringArray(["guests"]),
-			PackedStringArray(["cat"]), PackedStringArray(["upgrades"]), PackedStringArray(["decor"]), PackedStringArray(["fire"]), PackedStringArray(["notebook"]), PackedStringArray(["tutorial"]), PackedStringArray(["car"]), PackedStringArray(["sky"]), PackedStringArray(["keys"]), PackedStringArray(["wardrobe"]), PackedStringArray(["audio"]), PackedStringArray(["photo"]), PackedStringArray(["story_nights"]), PackedStringArray(["blizzard"]), PackedStringArray(["nightflow"]), PackedStringArray(["outbuildings"]), PackedStringArray(["paper"]), PackedStringArray(["pond"]), PackedStringArray(["vinyl"]), PackedStringArray(["snow"]), PackedStringArray(["cheats"]), PackedStringArray(["cellar"]), PackedStringArray(["tip_jar"]), PackedStringArray(["golden_guest"]), PackedStringArray(["yard"]), PackedStringArray(["cooking"])]:   # quick retries: only one, not the whole chain
+			PackedStringArray(["cat"]), PackedStringArray(["upgrades"]), PackedStringArray(["decor"]), PackedStringArray(["fire"]), PackedStringArray(["notebook"]), PackedStringArray(["tutorial"]), PackedStringArray(["car"]), PackedStringArray(["sky"]), PackedStringArray(["keys"]), PackedStringArray(["wardrobe"]), PackedStringArray(["audio"]), PackedStringArray(["photo"]), PackedStringArray(["story_nights"]), PackedStringArray(["blizzard"]), PackedStringArray(["nightflow"]), PackedStringArray(["outbuildings"]), PackedStringArray(["paper"]), PackedStringArray(["pond"]), PackedStringArray(["vinyl"]), PackedStringArray(["snow"]), PackedStringArray(["cheats"]), PackedStringArray(["cellar"]), PackedStringArray(["tip_jar"]), PackedStringArray(["golden_guest"]), PackedStringArray(["fireworks"]), PackedStringArray(["yard"]), PackedStringArray(["cooking"])]:   # quick retries: only one, not the whole chain
 		var one: Node = load("res://scripts/check_%s.gd" % CheckRun.only()[0]).new()
 		var car := CheckRun.only()[0] == "car"
 		if car:
@@ -277,6 +277,10 @@ func _check_inn_use() -> void:
 	if bad != "":
 		return _use_fail(bad)
 	print("golden guest check ok")
+	bad = await load("res://scripts/check_fireworks.gd").new().run(self, player, inn)
+	if bad != "":
+		return _use_fail(bad)
+	print("fireworks check ok")
 	bad = await load("res://scripts/check_upgrades.gd").new().run(self, player, inn)   # port PR 10
 	if bad != "":
 		return _use_fail(bad)

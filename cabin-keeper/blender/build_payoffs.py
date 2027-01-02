@@ -98,6 +98,19 @@ for k, (a, b, cap_) in enumerate(((0xC23A2E, 0xF1E4C6, 0xE8B23F), (0x2F6F9E, 0xF
             c.line([(0, -.003, .302), (.003, -.012, .288), (-.004, -.020, .272), (.002, -.026, .258)], .0022, 0x6B6157, n=7)
     rocket()
 
+@prop('payoffs', 'Payoff_rocketbox', .0022)
+def rocketbox(p):   # a little red crate on the porch that the rockets stand in: open at the top, straw in the bottom
+    c = p.part('Box', 1500); w, d, h = .36, .22, .20; red = grain(0xB23A2C, 0x86281E, 2)
+    c.box((0, 0, 0), (w - .01, d - .01, .014), grain(0x9A6C3E, 0x6E4A28, 2), .002)
+    for j in range(3):
+        z = .010 + j * .066
+        for s in (-1, 1):
+            c.box((0, s * (d / 2 - .007), z), (w, .013, .058), grain(0xF0E2C2, 0xCDB88E, 2) if j == 1 else red, .0035)
+            c.box((s * (w / 2 - .007), 0, z), (.013, d - .024, .058), grain(0xF0E2C2, 0xCDB88E, 2) if j == 1 else red, .0035)
+    for sx in (-1, 1):
+        for sy in (-1, 1): c.box((sx * (w / 2 - .020), sy * (d / 2 - .020), .006), (.022, .022, h - .004), grain(0x9A6C3E, 0x6E4A28, 2), .003)
+    c.box((0, 0, .012), (w - .03, d - .03, .05), lumpy(0xD9B766, 0xA8823C, .8, 120), .012)
+
 if __name__ == '__main__':
     bpy.ops.wm.read_factory_settings(use_empty=True); kinds = A[0].split(',')
     if '--preview' in A: preview(kinds, os.path.abspath(A[A.index('--preview') + 1]))

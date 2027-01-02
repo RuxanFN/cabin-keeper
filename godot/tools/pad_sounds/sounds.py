@@ -429,7 +429,7 @@ PAYOFFS = {   # the tip jar, the golden guest and the fireworks (Kevin, 2027-01-
     'gold_enter': (1, 4.0, 'a warm magical swell of small golden bells and soft harp, rising gently and glittering away'),
     'gold_pay': (2, 2.5, 'a fat leather purse full of gold coins dropped on a wooden table, one heavy thump and a loud rich burst of jingling coins'),
     'rocket_plant': (3, .9, 'a thin wooden stick pushed firmly down into packed snow, a short crunchy squeak'),
-    'loop_fuse': (1, 8, 'a firework fuse burning, a steady lively close fizzing hiss with tiny crackles'),
+    'fuse_fizz': (1, 8, 'a firework fuse burning, a steady lively close fizzing hiss with tiny crackles'),
     'rocket_up': (4, 2.0, 'a firework rocket taking off from snow: a sudden fierce whoosh that climbs away into the sky and fades'),
     'fw_boom': (5, 4.0, 'a big firework shell bursting high over a mountain valley at night, one deep round chest-thumping boom with a long soft echo rolling off the mountains'),
     'fw_crackle': (4, 2.6, 'hundreds of tiny firework stars crackling and popping high in the night sky, a glittering shower that thins out to nothing'),

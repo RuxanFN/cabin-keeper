@@ -61,7 +61,6 @@ Picked by Kevin from a list of ideas. The secret cellar is built: [[2026-12-31-s
 Picked by Kevin from a list of ideas. Each needs a short design first.
 
 - [ ] **Coin-by-coin morning:** last night's money lands in stacks, one guest at a time, the sound rising in pitch, the biggest tipper last. Beat your record and the stack topples over
-- [ ] **Fireworks:** buy rockets in town, plant them in the snow and light the fuses. Guests run out to watch, and the colours light up the whole valley
 
 ## Mornings (Kevin, 2027-01-01)
 - [ ] **Breakfast and goodbyes:** wake with the guests still there, make them breakfast, then they sign the guest book, wave from the gate and drive off. Two pull requests, goodbyes first. Design: [[2027-01-01-breakfast-and-goodbyes-design]]

@@ -19,4 +19,4 @@ Five kinds of burst: a round peony, a willow that hangs down in gold, a ring, a 
 
 **Frame time:** one light without shadows for each burst, at most three at a time; the stars are GPU particles.
 
-**Sounds:** Astra's: `rocket_plant`, `loop_fuse`, `rocket_up`, `fw_boom`, `fw_crackle`.
+**Sounds:** Astra's: `rocket_plant`, `fuse_fizz`, `rocket_up`, `fw_boom`, `fw_crackle`.

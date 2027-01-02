@@ -87,6 +87,7 @@ func _ready() -> void:
 	await LoadingScreen.step(0.76)
 	$Inn.add_child(OutsideProps.new())   # rocker, boot mat, icicles, chimes, shrubs, boulders, signpost, grass (port PR 15)
 	await LoadingScreen.step(0.81)
+	$Inn.add_child(Fireworks.new())
 	$Inn.add_child(Bonfire.new())   # the stone-ring bonfire out back (port PR 15)
 	await LoadingScreen.step(0.83)
 	$Inn.add_child(Birds.new())   # chickadees and the hare (port PR 15)

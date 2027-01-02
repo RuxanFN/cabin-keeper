@@ -167,7 +167,10 @@ static func tick_guest(g, dt: float) -> bool:
 	if inst == null:
 		return false
 	if g.loo != null:
-		inst._walk(g, dt)
+		if g.loo.has("show"):   # out to see the fireworks
+			Fireworks.inst.walk(g, dt)
+		else:
+			inst._walk(g, dt)
 		return true
 	if g.state != "sitting":
 		return false

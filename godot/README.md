@@ -1622,6 +1622,13 @@ Models: `clay_ski.glb` (lift), `clay_ski_lodge.glb`, `clay_ski_yard.glb`, `clay_
 - **To add one:** a line in `WHO` with a wish of its own, and their voice in `assets/sfx/voices/index.json`. Icons: `tools/draw_wish_icons.py`. **Sounds:** `gold_*` in `PAYOFFS` (`tools/pad_sounds/sounds.py`), nearest recordings until then.
 - **Check:** `-- --check --only golden_guest`. **Pictures:** `-- --inn --all-up --payoff-shots <dir> gold`.
 
+### Fireworks (Kevin, 2027-01-02)
+- **`fireworks.gd` (`Fireworks`, a child of the inn, added by `mountain_inn.gd`):** the firehouse in town sells rockets (`Shop.EAST.fire`, `hud._buy`), they stand in a red box on the cabin's porch, E plants one in open snow within `FAR` of the cabin, E strikes a match to it (`MatchStrike`). Not under a roof, not in a blizzard. Design: `docs/superpowers/specs/2027-01-02-fireworks-design.md`.
+- **Saved:** `g.rockets`, every rocket whose fuse is not lit yet. Those in your hand (`n.rocketHand`) or standing in the snow still count, so none is lost by quitting.
+- **A burst** is one mesh and one draw call: `_mesh(kind)` holds each star's speed, `shaders/firework.gdshader` works out its path and tail from `age`. A new kind is a line in `KINDS`. Three lights without shadows are shared by all bursts.
+- **The guests:** whoever sits waiting walks out (`g.loo` with `show`, so everything that knows a guest is out at the porta-potty knows this too; `Potties.tick_guest` hands them to `walk`), loses no patience meanwhile, cheers, goes back in and puts 2 coins in the tip jar.
+- **Sounds:** `rocket_*`, `fuse_fizz`, `fw_*`, stand-ins until they are recorded (see the tip jar). **Check:** `-- --check --only fireworks`. **Pictures:** `-- --inn --all-up --payoff-shots <dir> rockets` (the whole way) or `bursts` (each kind), with `fog` for a foggy night.
+
 ### The secret cellar (Kevin, 2026-12-31)
 - **`cellar.gd` (`Cellar`, a child of the inn):** the bookcase, the trapdoor, the cellar under the cabin and the cider. Design: `docs/superpowers/specs/2026-12-31-secret-cellar-design.md`.
 - **The trapdoor** is the floor's own boards: `Cellar.cut` splits the shell's `Floor*` surfaces along `HOLE` when the inn is built (`inn.gd prepare`, after the colliders). The rest hangs under the shell as `Cabin_floor`, the leaf as `HatchHinge`, so Decorate still paints both. The colliders are never cut: the floor is solid for everyone, always. Keep `HOLE` and `X0..Z1` in the Blender script the same, and nothing standing on it.

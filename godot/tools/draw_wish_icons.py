@@ -72,3 +72,24 @@ b = Image.open(OUT + '/it_bowl.png').convert('RGBA').crop((1, 6, 27, 27)).resize
 a = Image.new('RGBA', (16, 16))
 a.paste(b, (0, 2), b)
 a.save(OUT + '/plainbowl.png')
+
+# the firework rocket in your hands (fireworks.gd), leaning to the right
+C.update({'g': (0xE8, 0xB2, 0x3F, 255), 'G': (0xF8, 0xDA, 0x7E, 255), 'n': (0xB2, 0x7E, 0x2A, 255), 't': (0xCD, 0xA4, 0x68, 255), 'y': (0xFF, 0xF0, 0xB0, 255)})
+a = Image.new('RGBA', (28, 29))
+def px(x, y, k):   # every row up is a third of a pixel further right
+    x = int(x + (26 - y) * .36)
+    if 0 <= x < 28 and 0 <= y < 29: a.putpixel((x, y), C[k])
+for y in range(8, 26):
+    for x, k in ((6, 'o'), (7, 't'), (8, 't'), (9, 'o')): px(x, y, k)
+for y in range(7, 19):
+    for x in range(3, 13):
+        stripe = (x + y) % 6 < 3
+        px(x, y, 'o' if x in (3, 12) or y in (18,) else ('r' if x < 9 else 'R') if stripe else ('w' if x < 9 else 'c'))
+for y in range(1, 8):
+    w = (y + 1) * .78
+    for x in range(1, 15):
+        d = abs(x - 7.5)
+        if d <= w: px(x, y, 'o' if d > w - 1 or y == 7 else 'G' if x < 7 else 'g' if x < 10 else 'n')
+for x, y, k in ((12, 20, 'o'), (13, 21, 'o'), (14, 22, 'g'), (15, 21, 'y'), (15, 23, 'y'), (13, 23, 'y'), (16, 22, 'r'), (14, 24, 'r')): px(x - 1, y, k)
+for x in range(4, 18): a.putpixel((x, 26), C['O'])
+a.save(OUT + '/it_rocket.png')
