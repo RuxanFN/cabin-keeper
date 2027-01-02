@@ -91,6 +91,7 @@ var loo_done := false
 var loo_yuck := false
 var sauna := false
 var sauna_want := -1
+var tub_want := -1               ## a soak in the hot tub before bed (tub_guests.gd)
 var convo_mood := ""
 var lap: Node3D = null         ## the bowl in the lap while eating
 var lap_soup: MeshInstance3D = null
@@ -1338,7 +1339,7 @@ func update_needs(dt: float, t: float) -> void:
 				Sfx.person("sneeze" if randf() < 0.25 else "shiver", data, global_position + Vector3.UP * 1.1)
 	elif state == "sitting" and torso.rotation.z != 0.0:
 		torso.rotation.z = 0.0
-	if state == "fed" and wait_needs and settled():
+	if state == "fed" and wait_needs and loo == null and settled():
 		wait_needs = false
 		go_to_sleep()
 
@@ -1846,12 +1847,7 @@ func say(text: String, dur := 3.4) -> void:
 
 # ---------------------------------------------------------------- sleep: the chair, the cot and the loft
 
-## 1.0 goToSleep(): fed and every wish seen to is a paying guest; then to the cot, the loft or doze in the chair.
-func go_to_sleep() -> void:
-	if state == "fed":
-		mgr.guest_helps(self)
-	state = "asleep"
-	Sfx.person("yawn", data, global_position + Vector3.UP * 1.1)
+func _hands_empty() -> void:
 	_drop_spoon()
 	if having:
 		having.drop()
@@ -1861,6 +1857,18 @@ func go_to_sleep() -> void:
 	lap = null
 	course = null
 	queue.clear()
+
+
+## 1.0 goToSleep(): fed and every wish seen to is a paying guest; then to the cot, the loft or doze in the chair.
+func go_to_sleep() -> void:
+	if state == "fed" and TubGuests.inst and TubGuests.inst.take(self):
+		_hands_empty()
+		return   # a soak first
+	if state == "fed":
+		mgr.guest_helps(self)
+	state = "asleep"
+	Sfx.person("yawn", data, global_position + Vector3.UP * 1.1)
+	_hands_empty()
 	var s: Dictionary = mgr.seat(seat)
 	if not lying and anim != "tobed":
 		pose_sit(true, s.h)

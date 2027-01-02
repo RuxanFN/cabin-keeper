@@ -613,6 +613,8 @@ func talk(g: Guest) -> void:
 		if g.pending().has("food"):
 			lines.append("And if there were " + dish + ", I'd be very grateful.")
 		g.say(" ".join(lines))
+	elif TubGuests.soaking(g):
+		g.say(TubGuests.TO_YOU.pick_random())
 	elif String(GameState.g.get("carName", "")) != "" and randf() < 0.3:   # the name on the car's plates (PR 147)
 		g.say(CAR_LINES.pick_random() % String(GameState.g.carName))
 	else:

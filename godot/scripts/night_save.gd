@@ -8,7 +8,7 @@ extends RefCounted
 const LEAVE := ["live", "convoOn", "nbOpen", "clickUsed", "tutRunning", "lastHour", "ending", "saved", "at"]   ## of this very moment, not of the night
 const GUEST := ["needs", "avoid", "knock_at", "seated_at", "fed_at", "warm_sum", "warm_n", "liked", "allergic", "tier", "dish_key", "well_made", "chef",
 	"lukewarm", "full_recipe", "cocoa", "cocoa_perfect", "cookie", "cookie_tip", "treats", "treat_tip", "pet_near", "talked", "talked_pref", "arrive_snow",
-	"comp_t", "cat_t", "wait_needs", "queue", "loo_want", "loo_done", "loo_yuck", "sauna", "sauna_want", "shawl", "waited", "eat_total"]
+	"comp_t", "cat_t", "wait_needs", "queue", "loo_want", "loo_done", "loo_yuck", "sauna", "sauna_want", "tub_want", "shawl", "waited", "eat_total"]
 const NEAR := 25.0   ## m from the cabin within which the keeper comes back where they stood; from further off, by the hearth
 
 

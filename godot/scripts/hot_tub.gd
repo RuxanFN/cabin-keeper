@@ -3,12 +3,13 @@ extends Node3D
 ## The wood-fired hot tub behind the cabin (Kevin, 2027-01-02; docs/superpowers/specs/2027-01-02-hot-tub-design.md). Upgrade `hottub`
 ## (Prop_hottub, blender/build_clay_outside.py, placed by inn_dress.gd). Three logs in its stove heat it (`n.tubLogs`, `n.tubHeat`), and it stays
 ## hot for the night. Ten seconds in the water and you walk and run faster for a while after (`n.tubGlow`, player.gd): steam on your mittens
-## for as long as it lasts. `n` keeps it all, so a new night starts cold. Guests do not use it yet.
+## for as long as it lasts. `n` keeps it all, so a new night starts cold. Guests have a soak before bed: tub_guests.gd.
 
 const LOGS := 3
 const HEAT := 45.0      ## s from the third log to hot
 const SOAK := 10.0      ## s in the water that earn the buff
 const GLOW := 90.0      ## s it lasts, on your feet
+const GLOW_TWO := 120.0 ## ... with a guest in there with you (tub_guests.gd)
 const FASTER := 1.2
 const R := 0.95         ## m, the water's radius
 const EYE := 0.38       ## m, your eye over the water
@@ -59,6 +60,7 @@ func _ready() -> void:
 	if node == null:
 		return
 	_dress()
+	add_child(TubGuests.new(self))
 	var u := Usable.new()
 	u.position = _at("TubStove") * Vector3(1, 0, 1)
 	u.radius = 1.7
@@ -226,10 +228,16 @@ func _at_global(part: String) -> Vector3:
 
 func step_prompt() -> String:
 	if soaking:
-		return "E: get out"
+		return "" if _at_guest() else "E: get out"
 	if node == null or not GameState.has_up("hottub") or int(GameState.n.get("tubLogs", 0)) < LOGS or Hands.cat_in_arms():
 		return ""
 	return "E: get in" if hot() else "Still warming up"
+
+
+## You look at somebody in the water with you: E talks to them.
+func _at_guest() -> bool:
+	var cam: Camera3D = _player.cam
+	return TubGuests.inst.out_there().any(func(g): return TubGuests.soaking(g) and (-cam.global_basis.z).angle_to(g.head.global_position - cam.global_position) < 0.24)
 
 
 func get_in(p: Node3D) -> void:
@@ -252,6 +260,7 @@ func get_in(p: Node3D) -> void:
 	p.body.visible = false   # the water is milky
 	get_tree().call_group("hud", "toggle_ui", true)
 	Sfx.play("swim_in", water, 0.5)
+	TubGuests.inst.greet()
 
 
 func get_out() -> void:
@@ -289,8 +298,9 @@ func _soak(dt: float) -> void:
 		_let_go = _let_go or not walk
 		if soaked < SOAK and soaked + dt >= SOAK:
 			Sfx.play("tub_ready", null, 0.9)
-			GameState.n["tubGlow"] = GLOW   # now, not as you get out: a save made in the water keeps it
 		soaked += dt
+		if soaked >= SOAK:   # now, not as you get out: a save made in the water keeps it
+			GameState.n["tubGlow"] = maxf(GLOW_TWO if TubGuests.inst.company() else GLOW, float(GameState.n.get("tubGlow", 0.0)))
 		GameState.n["body"] = minf(100.0, float(GameState.n.body) + WARM * dt)
 	Sfx.bed("tub", _at_global("TubWater"), 0.8)
 

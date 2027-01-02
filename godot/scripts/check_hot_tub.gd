@@ -1,6 +1,6 @@
 extends Node
 ## `-- --check --only hot_tub` (and in the full run, after the outbuildings): three logs heat the tub, the buff runs out on your feet and never in a menu,
-## ten seconds in the water earn it, and however you get out your hands, the HUD and the night are as they were. run() returns "" or why it failed.
+## ten seconds in the water earn it, fed guests soak before bed, and however you get out your hands, the HUD and the night are as they were. run() returns "" or why it failed.
 
 var _player: Node3D
 var _tub: HotTub
@@ -27,6 +27,8 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 		why = await _walk(inn)
 	if why == "":
 		why = await _soak(inn)
+	if why == "":
+		why = await _guests(inn)
 	Input.action_release("forward")
 	if player.seated:
 		player.stand(was_at.origin)
@@ -203,4 +205,137 @@ func _soak(inn: Node3D) -> String:
 	if _tub.soaking or _glow() != 0.0 or (hud and hud.ui_off):
 		return "the night ended: soaking %s, buff %.0f, HUD hidden %s" % [_tub.soaking, _glow(), hud.ui_off if hud else "-"]
 	n["over"] = false
+	return ""
+
+
+func _fed(gs: Guests, seat: int) -> Guest:
+	var d := gs.generic_guest()
+	d.look.backpack = false
+	var g := gs.add_guest(d, seat)
+	g.needs = {}
+	g.visible = true
+	var s: Dictionary = gs.seat(seat)
+	g.state = "fed"
+	g.position = Vector3(s.p.x, 0.02, s.p.z)
+	g.rotation.y = s.ry
+	g.pose_sit(true, s.h)
+	g.tub_want = 1
+	return g
+
+
+## Fed guests with nothing left to wish for go out for a soak before bed, two at most, and come back to their seats.
+func _guests(inn: Node3D) -> String:
+	var n: Dictionary = GameState.n
+	GameState.g.up = {"hottub": 1, "cot": 1, "bench": 1}
+	n["event"] = ""
+	n["storm"] = 0.0
+	n["tubGlow"] = 0.0
+	n["tubLogs"] = HotTub.LOGS
+	n["tubHeat"] = HotTub.HEAT
+	inn.dress.refresh()
+	_player.global_position = inn.to_global(Vector3(-2.0, 0.1, 9.0))
+	var pot := Potties.new()
+	inn.add_child(pot)
+	var gs := Guests.new(inn, false)
+	inn.get_parent().add_child(gs)
+	var why := await _trip(inn, gs)
+	Engine.time_scale = 1.0
+	if _tub.soaking:
+		_tub.get_out()
+	gs.clear_guests()
+	gs.queue_free()
+	pot.free()
+	var fire := inn.get_node_or_null("Fire")
+	if fire:
+		fire.set_door(false)
+	return why
+
+
+func _trip(inn: Node3D, gs: Guests) -> String:
+	var n: Dictionary = GameState.n
+	var t := TubGuests.inst
+	var g1 := _fed(gs, 0)
+	var g2 := _fed(gs, 2)
+	# who stays in
+	n["tubHeat"] = 10.0
+	if t.take(g1):
+		return "a guest set off for cold water"
+	n["tubHeat"] = HotTub.HEAT
+	n["event"] = "blizzard"
+	if t.take(g1):
+		return "a guest set off for a soak in a blizzard"
+	n["event"] = ""
+	g1.sauna = true
+	if t.take(g1):
+		return "a guest who was in the sauna also took the tub"
+	g1.sauna = false
+	g1.seat = 3
+	if t.take(g1):
+		return "the loft guest set off for a soak"
+	g1.seat = 0
+	# the way there is free of walls, trees and chairs
+	var space := inn.get_world_3d().direct_space_state
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.2
+	cap.height = 1.1
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = cap
+	q.exclude = [_player.get_rid()]
+	var way: Array = [Potties.YARD[0]] + TubGuests.WAY + TubGuests.TO_TOWEL
+	for i in way.size() - 1:
+		for k in 11:
+			var at: Vector3 = (way[i] as Vector3).lerp(way[i + 1], k / 10.0)
+			q.transform = Transform3D(Basis.IDENTITY, inn.to_global(at + Vector3.UP * 1.1))
+			var hit := space.intersect_shape(q, 1)
+			if not hit.is_empty():
+				return "the way to the tub runs into %s at %s" % [hit[0].collider.name, at]
+	# off they go instead of to sleep, still awake in the save
+	g1.go_to_sleep()
+	g2.go_to_sleep()
+	if g1.state != "fed" or g1.loo == null or not g1.wait_needs or g2.loo == null:
+		return "a fed guest went to sleep with the tub hot (%s, %s)" % [g1.state, g2.state]
+	Engine.time_scale = 8.0
+	var t0 := gs.now
+	var was := [g1.position, g2.position]
+	var both := false
+	while g1.loo != null or g2.loo != null:
+		var now := gs.now
+		await get_tree().process_frame
+		var dt := gs.now - now
+		for i in 2:
+			var g: Guest = [g1, g2][i]
+			if g.position.distance_to(was[i]) > 2.6 * dt + 0.03:
+				return "%s jumped %.2f m (%s)" % [g.data.name, g.position.distance_to(was[i]), g.loo.ph if g.loo else "-"]
+			was[i] = g.position
+		if gs.now - t0 > 400.0:
+			return "the guests never came back from the tub (%s, %s)" % [g1.loo.ph if g1.loo else "-", g2.loo.ph if g2.loo else "-"]
+		if not both and TubGuests.soaking(g1) and TubGuests.soaking(g2):
+			both = true
+			var top: float = (_tub.node.find_child("TubWater", true, false) as Node3D).global_position.y
+			for g: Guest in [g1, g2]:
+				var mid := Vector2(g.position.x - 2.0, g.position.z + 5.3).length()
+				var sh: float = (g.arms[0] as Node3D).global_position.y - top
+				if mid > 0.75 or sh < 0.0 or sh > 0.16 or (g.legs[0] as Node3D).global_position.y > top - 0.1:
+					return "%s sits badly in the water: %.2f m out, shoulders %.2f over it" % [g.data.name, mid, sh]
+			if g1.position.distance_to(g2.position) < 0.8:
+				return "two guests sit on top of each other"
+			_tub.get_in(_player)
+			_tub._process(10.1)
+			if _glow() != HotTub.GLOW_TWO:
+				return "a soak in company gave %.0f s" % _glow()
+			_tub.get_out()
+			_player.global_position = inn.to_global(Vector3(-2.0, 0.1, 9.0))
+			g1.loo.dur = 0.0   # seen enough
+			g2.loo.dur = 0.0
+	Engine.time_scale = 1.0
+	if not both:
+		return "the two were never in the water together"
+	if not g1.sauna or not g2.sauna:
+		return "a soak did not count for their rating"
+	for i in 3:
+		await get_tree().process_frame
+	if g1.state != "asleep" or g2.state != "asleep":
+		return "back from the tub they are %s and %s, not asleep" % [g1.state, g2.state]
+	if n.get("doorOpen", false):
+		return "the front door was left open behind them"
 	return ""

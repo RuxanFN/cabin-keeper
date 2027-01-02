@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_clay_props import *
 from clay_rock import boulders
 from clay_front import soft, hash2, pick, snowcap, slope, mixhex
-RES.update(fence=2048, snap=512, rowan=1024, porch=2048, garden=2048, nook=2048, shore=2048, stones=2048, sauna=2048, hottub=2048)
+RES.update(fence=2048, snap=512, rowan=1024, porch=2048, garden=2048, nook=2048, shore=2048, stones=2048, sauna=2048, hottub=2048, tubtowel=512)
 FW, FWD, FEND = 0x8C6343, 0x5C3E2A, 0xC79566          # the fence's honey-brown pine
 CED, CED2, CEDE = 0xC08A55, 0xA87040, 0xD7A873        # the sauna's cedar
 OAKY, OAKY_D, LITE, LITE_D = 0x83512F, 0x54321D, 0xAE7D4C, 0x7B5230
@@ -666,6 +666,23 @@ def hottub(p):
     o.line([(bk[0] - .13, bk[1], .215), (bk[0] - .10, bk[1], .33), (bk[0], bk[1], .375), (bk[0] + .10, bk[1], .33), (bk[0] + .13, bk[1], .215)], .009, iro)
     for a0, r_, sx, sy in ((35, .30, 1, 1.3), (-25, .24, .9, 1.2), (150, .30, 1, 1.3), (205, .26, 1, 1.2), (60, .22, 1.2, .9)): a = math.radians(a0); drift(o, math.cos(a) * (TR + .05), math.sin(a) * (TR + .05), r_, sx, sy, .42)
     p.node('TubWater', (0, 0, TW)); p.node('TubSeat', (-.62, 0, 0)); p.node('TubStep', (0, -1.95, 0)); p.node('TubStove', (SX, SY + .36, .47)); p.node('TubSmoke', (SX, SY, 2.72)); p.node('TubLamp', (PX - .29, PY, 1.75))
+
+
+# a guest's towel round the neck in the tub (tub_guests.gd): the nape at the origin, the front to -Y, its ends down the chest
+@prop('tubtowel', 'Prop_tubtowel', .004)
+def tubtowel(p):
+    half = [(0, .125, .035), (.060, .112, .040), (.110, .070, .040), (.140, .010, .020), (.140, -.060, -.020), (.122, -.120, -.090), (.108, -.150, -.170), (.100, -.160, -.245)]
+    way = np.array([(-x, y, z) for x, y, z in half[:0:-1]] + half); t0 = np.linspace(0, 1, len(way)); tt = np.linspace(0, 1, 90)
+    for _ in range(1): C = np.stack([np.interp(tt, t0, way[:, i]) for i in range(3)], 1)
+    k = np.ones(9) / 9; C = np.stack([np.convolve(np.pad(C[:, i], 4, mode='edge'), k, 'valid') for i in range(3)], 1)
+    N = C - np.array((0, -.01, -.16)); N /= np.linalg.norm(N, axis=1)[:, None]; S = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(C, axis=0), axis=1))]); S -= S[-1] / 2; L = S[-1]
+    def near(x, y, z):
+        q = np.stack([x, y, z], -1); d = np.full(x.shape, 1e9); i = np.zeros(x.shape, int)
+        for j in range(len(C)): e = ((q - C[j]) ** 2).sum(-1); i = np.where(e < d, j, i); d = np.minimum(d, e)
+        v = q - C[i]; n = (v * N[i]).sum(-1); return n, np.linalg.norm(v - n[..., None] * N[i], axis=-1), S[i]
+    def cloth(x, y, z): n, w, s_ = near(x, y, z); return soft([np.abs(n - .006 * np.sin(w * 46 + s_ * 9)) - .013, w - .052 - .004 * np.sin(s_ * 31)], .012) - .0022 * noise(x, y, z, 70)
+    def col(x, y, z): n, w, s_ = near(x, y, z); return mix(lumpy(0xEFE3CC, 0xD3C2A2, .4, 60)(x, y, z), 0xB4543C, .9 * ((np.abs(np.abs(s_) - L + .060) < .011) | (np.abs(np.abs(s_) - L + .032) < .005)))
+    p.part('TubTowel', 1400, vox=.004).P(cloth, col, (-.22, .22, -.24, .20, -.32, .09), .0015)
 
 
 if __name__ == '__main__':
