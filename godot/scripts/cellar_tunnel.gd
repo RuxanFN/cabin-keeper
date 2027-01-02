@@ -806,4 +806,4 @@ func _hold(cam: Camera3D) -> void:
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
 		_arms[i].visible = true
-		FpArm.hold(_arms[i], bar + across * 0.17 * side, across * -side, eye + flat * Vector3(0.23 * side, -0.34, 0.10), ARM_K)
+		FpArm.hold(_arms[i], bar + across * 0.17 * side, across * -side, eye + flat * Vector3(0.23 * side, -0.34, 0.06), ARM_K)

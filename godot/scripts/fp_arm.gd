@@ -15,7 +15,7 @@ const UPPER := 0.225     ## the elbow on to the shoulder, where an arm bends by 
 const LONG := 0.674
 ## The most of an arm drawn in the world (0.92) that is ever seen at once: the forearm and no more, so lean in and look up a little rather than down a
 ## whole sleeve. On foot, drawn larger, it is always far less.
-const SHOWN := 0.42
+const SHOWN := 0.45
 const SOFT_WRIST := 0.022 ## how far either side of a joint the cloth shares the bend
 const SOFT_ELBOW := 0.075
 ## hand, half the wrist's bend, forearm, half the elbow's, upper arm: a half-way bone at each joint keeps the sleeve round there
