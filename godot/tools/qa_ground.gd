@@ -590,7 +590,7 @@ func _ready() -> void:
 				if vs[0].porch.v != null and vs[0].porch.v.ph == "wait":
 					break
 				await get_tree().create_timer(0.1).timeout
-			print("QA DEER hoof prints %d" % vs[0].prints.count_of("hoof"))
+			print("QA DEER hoof prints %d" % vs[0].prints.count_of("reindeer"))
 	var cam := Camera3D.new()
 	cam.fov = 60   # same as the 1.0 render
 	get_parent().add_child(cam)
@@ -602,7 +602,7 @@ func _ready() -> void:
 	GameState.n["sel"] = ""
 	var np := NpcPrints._inst
 	if np:   # a short trail of each kind on the open east yard, as the 1.0 render stamps them
-		var kinds := ["boot", "paw", "yeti", "hoof", "hop"]
+		var kinds := ["boot", "bear_f", "yeti", "reindeer_f", "hop"]
 		for ki in kinds.size():
 			for j in 4:
 				var w := inn.to_global(Vector3(4.0 + ki * 0.45 + (0.08 if j % 2 else -0.08), 0, 7.2 + j * 0.35))
@@ -616,7 +616,7 @@ func _ready() -> void:
 				var w := inn.to_global(c + Vector3(0, 0, 0.1 * side))
 				np.print_at("boot", w.x, w.z, yaw, side)
 				var b := inn.to_global(c + Vector3(0.3, 0, 1.1 + 0.14 * side))
-				np.print_at("paw", b.x, b.z, yaw, side)
+				np.print_at("bear_f", b.x, b.z, yaw, side)
 			var pv := get_parent().get_node("Inn/PorchSnow")   # a walk up the shovelable path, its snow deep enough to hold prints
 			for c in pv.cells:
 				pv.set_cell_level(c, 1.0)

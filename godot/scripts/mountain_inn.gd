@@ -696,6 +696,8 @@ func _check_trails(trails: SnowTrails) -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame   # the yard's colliders are in
 	var bad := trails.check($Inn.to_global(Vector3(-6.0, 0.0, 8.0)))
+	if bad == "":
+		bad = AnimalTracks.check($Inn.to_global(Vector3(-6.0, 0.0, 8.0)))
 	if bad != "":
 		CheckRun.fail("snow trails: " + bad)
 	CheckRun.yard_left -= 1
