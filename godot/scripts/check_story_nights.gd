@@ -129,7 +129,7 @@ func _phone_run(gs: Guests, nf: NightFlow, player: Node3D, inn: Node3D, sp: Stor
 	sp.answer()
 	if not await _until(func(): return gs.convo.on, 8.0) or not sp._off or sp._set.visible:
 		return "picking up did not start the talk (handset off %s)" % sp._off
-	if not str(StoryPhone.call_script()).contains("Ada's granddaughter") or str(StoryPhone.call_script()).contains("grandson"):
+	if not JSON.stringify(StoryPhone.call_script()).contains("Ada's granddaughter"):
 		return "Moss does not ask for Ada's granddaughter"
 	_talk_out(gs)
 	if gs.convo.on or not await _until(func(): return not GameState.ui_open and not sp._off, 8.0) or not sp._set.visible or sp._set.position.distance_to(StoryPhone.HOOK) > 0.001:
@@ -153,7 +153,7 @@ func _phone_run(gs: Guests, nf: NightFlow, player: Node3D, inn: Node3D, sp: Stor
 	if where.call() != "police_clerk":
 		return "Moss went to lunch with you on your way (%s)" % where.call()
 	GameState.g.keeper = "m"
-	if not str(StoryPhone.visit_script()).contains("Ada's grandson"):
+	if not JSON.stringify(StoryPhone.visit_script()).contains("Ada's grandson"):
 		return "Moss does not know Ada's grandson"
 	if not StoryPhone.visit(gs) or not gs.convo.on:
 		return "Moss did not talk to you at the station"

@@ -12,7 +12,8 @@ extends RefCounted
 const SIPS := 4
 const BITES := 5              ## the last one is the piece that is left
 const SIZE := Guest.IN_LAP
-const HELD_R := 0.030         ## m from a cookie's middle to where they hold it, well inside its edge
+const GRIP := 0.024           ## m the mitten takes of a cookie's edge
+const TABLE := 0.84           ## m up: a hand at the table's seat stays over it
 const MAX_TURN := 0.62        ## rad a round cookie turns in the fingers, ...
 const MAX_TURN_LONG := 1.05   ## ... and a gingerbread man
 
@@ -27,7 +28,7 @@ var _plan := []               ## the steps to come: [name, seconds, where the th
 var _was := "lap"             ## where it was at the start of this step, ...
 var _to := "lap"              ## ... and where it is going
 var _arm := {}                ## place -> Vector2(roll, lift) of reach_held
-var _rel := {}                ## place -> how a cookie lies in the hand there, its turn in the fingers left out
+var _now := Vector2.ZERO      ## the arm's roll and lift, as they are: they follow the thing from frame to frame
 var _todo := []               ## places whose arm is still to be worked out
 var _from := []               ## the arms as this began
 var _in := 0.0                ## 0 .. 1: they have come from there
@@ -47,6 +48,9 @@ var _bite := Vector3.ZERO     ## how deep this bite goes, in the cookie's own sp
 var _out := 0.0               ## and which way it lies, from -Z toward +X
 var _turn := 0.0              ## how far it is turned in the fingers
 var _turn_from := 0.0
+var _held := 0.03             ## m from its middle to where they hold it, ...
+var _held_from := 0.03        ## ... and before this turn
+var _edges := {}              ## the last answer of _edge
 var _lean := 0.0              ## a little different each time
 var _chew := 0.0              ## s of chewing left
 var _chewed := 0.0
@@ -77,6 +81,7 @@ func _init(guest: Guest, model: Node3D, is_mug: bool) -> void:
 		_kind = String(it.get_child(0).name).get_slice("_", 2)
 		_marks()
 		_turn = _turn_for()
+		_held = _edge(_turn)
 		_plan = [["take", 0.8, "lap"], ["lift", 0.8, "look"], ["look", randf_range(0.8, 1.3), "look"]]
 		for i in BITES:
 			_plan.append_array([["raise", randf_range(0.55, 0.75), "near"], ["in", 0.22, "lips"], ["close", 0.1, "lips"], ["tug", 0.17, "near"], ["lower", randf_range(0.55, 0.7), "low"],
@@ -85,6 +90,7 @@ func _init(guest: Guest, model: Node3D, is_mug: bool) -> void:
 		_todo = ["look", "low", "lips"]
 	_lean = randf_range(-0.1, 0.1)
 	_fit("lap")
+	_now = _arm["lap"]
 	_from = g._arm_pose()
 	_next()
 	_draw(_at("lap"))
@@ -110,6 +116,7 @@ func _next() -> bool:
 			if not _gone:
 				_marks()
 				_turn_from = _turn
+				_held_from = _held
 				_lean = randf_range(-0.12, 0.12)
 				_todo = ["lips"]
 		"enjoy", "look":
@@ -257,7 +264,9 @@ func _cookie_body(dt: float) -> void:
 		hx += 0.10 * sin(k * PI)
 	g.cheek = _cheek
 	if step_ == "chew":
-		_turn = lerpf(_turn_from, _turn_for(), _e(t / minf(0.7, long))) if not _gone else _turn
+		if not _gone:
+			_turn = lerpf(_turn_from, _turn_for(), _e(t / minf(0.7, long)))
+			_held = lerpf(_held_from, _edge(_turn_for()), _e(t / minf(0.7, long)))
 	_pose_head(dt, hx, hy, hz, lean, 14.0 if step_ in ["in", "close", "tug"] else 7.0)
 	_mouth(o)
 	_fall(dt)
@@ -304,7 +313,7 @@ func _hold(dt: float) -> void:
 			x.origin += _fwd() * 0.035 * sin(k * PI)
 	elif step_ == "blow" or step_ in ["enjoy", "look", "chew"]:   # never quite still
 		x.origin += _up() * 0.004 * sin(_clock * 1.7) + _side() * 0.003 * sin(_clock * 1.1)
-	var a: Vector2 = (_arm.get(_was, _arm["lap"]) as Vector2).lerp(_arm.get(_to, _arm["lap"]), k)
+	var a := _follow(x, dt)
 	var grip := x * _grip()
 	var out := 0.0   # 1: the hand is not on it
 	if step_ == "take":
@@ -343,8 +352,6 @@ func _hold(dt: float) -> void:
 	if _gone:
 		return
 	# and the thing is where the hand got to, not where it was asked to
-	if not mug and _was != _to and out == 0.0 and _rel.has(_was) and _rel.has(_to):   # on the way it turns with the hand, never in it
-		x.basis = (g.elbows[1] as Node3D).global_basis.orthonormalized() * Basis((_rel[_was] as Quaternion).slerp(_rel[_to], k)) * Basis(Vector3.UP, _turn)
 	_off = (g.elbows[1] as Node3D).to_global(_palm()) - x * _grip() if out == 0.0 else _off.lerp(Vector3.ZERO, 1.0 - exp(-dt * 8.0))
 	x.origin += _off
 	_draw(x)
@@ -389,7 +396,7 @@ func _palm() -> Vector3:
 	var hr: float = g.skin.body.get("hand_r", 0.05)
 	if mug:
 		return g.hand_offs[1] + _palm_dir() * hr * 0.42 + _fingers() * hr * 0.15
-	return g.hand_offs[1] + _palm_dir() * hr * 0.32 + _fingers() * hr * 0.2 + Vector3(0, 0, hr * 0.3)
+	return g.hand_offs[1] + _palm_dir() * hr * 0.25 + _fingers() * hr * 0.2 + Vector3(0, 0, hr * 0.12)
 
 
 ## The chest at `at` (from the shoulders' middle), `gap` in front of whatever the coat, scarf or beard is there.
@@ -411,11 +418,20 @@ func _at(place: String) -> Transform3D:
 
 
 func _grip() -> Vector3:
-	return _handle * SIZE if mug else Vector3(-sin(_turn), 0.0, cos(_turn)) * HELD_R * SIZE + Vector3(0, 0.0065 * SIZE, 0)
+	return _handle * SIZE if mug else Vector3(-sin(_turn), 0.0, cos(_turn)) * _held * SIZE + Vector3(0, 0.0065 * SIZE, 0)
 
 
-## On the lap, beside the thigh the free hand is on.
+## At the table: as high as a hand under it needs.
+func _over(p: Vector3) -> Vector3:
+	if g.seat != 3:
+		return p
+	return p + _up() * maxf(0.0, TABLE + (0.0 if mug else float(g.skin.body.get("hand_r", 0.05)) * 1.1) - (p - g.global_position).dot(_up()))
+
+
+## On the lap, beside the thigh the free hand is on; at the table, over its edge.
 func _lap(half: float) -> Vector3:
+	if g.seat == 3:
+		return _over(_front(_side() * 0.05 - _up() * 0.3, 0.10 + (_rim.x * SIZE if mug else 0.0)))
 	var hr: float = g.skin.body.get("hand_r", 0.05)
 	var th := g._on_thigh(1) - _up() * hr * 0.75
 	var l := (g.torso as Node3D).to_local(th + _up() * 0.05)
@@ -456,6 +472,7 @@ func _mug_at(place: String) -> Transform3D:
 
 ## Where the next bite goes, from the model they hold.
 func _marks() -> void:
+	_edges = {}
 	var bite := it.find_child("Bite*", true, false) as Node3D
 	var out := it.find_child("Out*", true, false) as Node3D
 	_bite = Hands._rel(bite, it).origin
@@ -467,6 +484,23 @@ func _marks() -> void:
 func _turn_for() -> float:
 	var most := MAX_TURN_LONG if _kind == "ginger" else MAX_TURN
 	return clampf(_out - g.hand_side * 0.5, -most, most)
+
+
+## How far out they hold it, with it turned like that: a little in from its edge there, which on a gingerbread man is an arm, a leg or the notch between.
+func _edge(turn: float) -> float:
+	var d := Vector2(-sin(turn), cos(turn))
+	if not _edges.has(turn):
+		var far := 0.0
+		for m: MeshInstance3D in it.find_children("*", "MeshInstance3D", true, false):
+			var x := Hands._rel(m, it)
+			for i in m.mesh.get_surface_count():
+				for v: Vector3 in m.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+					var q := x * v
+					var p := Vector2(q.x, q.z)
+					if p.dot(d) > far and absf(p.cross(d)) < 0.006:
+						far = p.dot(d)
+		_edges = {turn: maxf(0.006, far - GRIP)}
+	return _edges[turn]
 
 
 func _cookie_at(place: String) -> Transform3D:
@@ -492,9 +526,9 @@ func _cookie_at(place: String) -> Transform3D:
 		"lap":
 			return Transform3D(b, _lap(0.06) + _up() * 0.15 * float(g.skin.body.get("hand_r", 0.05)))   # the fingers go in under it
 		"look":
-			return Transform3D(b, _front(_side() * 0.03 + _up() * 0.08, 0.13))
+			return Transform3D(b, _over(_front(_side() * 0.03 + _up() * 0.08, 0.13)))
 		"low":
-			return Transform3D(b, _front(_side() * 0.05 + _up() * -0.01, 0.10))
+			return Transform3D(b, _over(_front(_side() * 0.05 + _up() * -0.01, 0.10)))
 	var o := (b * Vector3(sin(_out), 0, -cos(_out))).normalized()   # into the mouth
 	return Transform3D(b, _lips() + o * (0.004 if place == "lips" else -0.065) - b * (_bite * SIZE))
 
@@ -561,8 +595,10 @@ func _fit(place: String) -> void:
 	var keep := g._arm_pose()
 	var tip := _tip
 	var turn := _turn
+	var held := _held
 	if not mug and place == "lips":
 		_turn = _turn_for()
+		_held = _edge(_turn)
 	var best := INF
 	var at := Vector2.ZERO
 	if mug and place == "lips":   # the handle's own turn is settled here, where there is least room
@@ -579,14 +615,9 @@ func _fit(place: String) -> void:
 		_yaw = yaw
 	else:
 		at = _search(place)[1]
-	if not mug:
-		var x := _at(place)
-		g.reach_held(1, x * _grip(), _palm(), at.x, at.y)
-		_rel[place] = ((g.elbows[1] as Node3D).global_basis.orthonormalized().inverse() * x.basis * Basis(Vector3.UP, -_turn)).get_rotation_quaternion()
-		if place == "lips":
-			_rel["near"] = _rel[place]
 	_tip = tip
 	_turn = turn
+	_held = held
 	_arm[place] = at
 	if not mug and place == "lips":
 		_arm["near"] = at
@@ -594,6 +625,25 @@ func _fit(place: String) -> void:
 		_arm["blow"] = at
 	for i in 4:
 		(g.arms + g.elbows)[i].quaternion = keep[i]
+
+
+## The arm with the thing on its way, from where it was a frame ago: blending the two ends' arms tipped the hand over in the middle.
+func _follow(x: Transform3D, dt: float) -> Vector2:
+	if _was == _to:
+		return _now
+	var to: Variant = _arm.get(_to)
+	var s := Vector2(4.5, 3.0) * minf(dt, 0.033)
+	for r in 2:
+		var mid := _now
+		var best := _cost(x, mid, to)
+		for d: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+			var p := mid + d * s
+			p.y = clampf(p.y, -0.1, 1.3)
+			var c := _cost(x, p, to)
+			if c < best:
+				best = c
+				_now = p
+	return _now
 
 
 func _search(place: String) -> Array:
