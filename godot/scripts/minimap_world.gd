@@ -1,19 +1,20 @@
 class_name MinimapWorld
 extends Node3D
 ## The valley in miniature, for the car's minimap (hud_minimap.gd): the tourist map stood up in 3D. Every building is the game's own, cut down
-## and painted in the map's inks (blender/build_minimap.py), at its own place (data/drive_map.json), on flat snow with the map's roads and water.
+## and painted in the map's inks (blender/build_minimap.py), at its own place (data/drive_map.json), on the valley's own snow with the map's roads and water.
+## The land is the real one too (blender/build_minimap_land.py): its heights, and its cliffs, crags and mountains cut down.
 ## It is in the road's own space, and lives in the minimap's viewport, a world of its own: one unshaded draw a thing, no lights, no shadow maps.
 
 const SNOW := Color("#F3F6FC")     ## white, not the paper map's mint (Kevin, 2027-01-01)
-const DABS := [Color("#FDFDFD"), Color("#FDFDFD"), Color("#E2EAF7")]
 # each road in what it is made of: ploughed asphalt with its paint, packed snow with ruts, a street between pavements
 const ASPHALT := Color("#6F7686")
 const BANK := Color("#C6D1E8")      ## the ploughed snow along it
 const LINE := Color("#F1EEE4")      ## its edge lines
 const DASH := Color("#EDBE4E")      ## and its middle line
-const PACK := Color("#CAD4E6")
-const PACK_EDGE := Color("#A9B6D0")
-const RUT := Color("#9FADC9")
+const PACK := Color("#E3EAF8")       ## trodden snow: nearly as white as the rest, between ploughed banks
+const PACK_EDGE := Color("#B4C3E4")
+const PACK_BANK := Color("#FFFFFF")
+const RUT := Color("#C2CFEA")
 const WALK := Color("#DDD2C7")
 const KERB := Color("#9C959B")
 const FLAGS := Color("#D9BFAE")     ## the market square
@@ -34,6 +35,7 @@ const WAY_INK := Color("#E99B43")    ## the way
 const WAY_EDGE := Color("#8A4B2A")     ## and its edge
 const CELL := 48.0        ## m: the pines are drawn by the square
 const REACH := 24.0       ## m: the longest shadow, which must not go before its thing has left the picture
+const LAND := Vector4(-480, -260, 2, 2)   ## build_minimap_land.py: where its heights begin (x, z), and m between them
 const WAY_Y := 0.5        ## what lies on what: snow, water, packed snow (0.19), pavements (0.23), asphalt (0.30), paint, shadows (0.36), the way
 
 var paint: ShaderMaterial
@@ -47,6 +49,10 @@ var _beams: MeshInstance3D
 var _bright: Array[ShaderMaterial] = []   ## the truck and the flag: easy to find at night
 var _woods := {}          ## a planted node's id -> its pines here
 var _tool := SurfaceTool.new()
+var _high: PackedFloat32Array      ## the ground's heights, row after row
+var _level := NAN                  ## m: what is painted lies this high, not on the ground: water
+var _row := 0                      ## how many in a row
+var _lie: Array[ShaderMaterial] = []   ## every material that follows the lie of the land (minimap_land.gdshaderinc)
 
 
 ## Made on a worker thread (hud_minimap.gd): `back` turns the world into the road's space, `town` the town's into it.
@@ -61,13 +67,15 @@ func _init(map: DriveMap, back: Transform3D, town_at: Transform3D) -> void:
 	paint.next_pass = shade
 	flat = ShaderMaterial.new()
 	flat.shader = preload("res://shaders/minimap_ground.gdshader")
+	_lie = [paint, shade, flat]
+	_land()
 	var lib := (load("res://assets/models/minimap.glb") as PackedScene).instantiate()
 	for m: MeshInstance3D in lib.find_children("*", "MeshInstance3D", true, false):
 		minis[String(m.name)] = m.mesh
 	lib.free()
 	_ground(map, back, town_at, d)
 	for s in d.stands:
-		_stand(s[0], Transform3D(Basis(Vector3.UP, s[3]).scaled(Vector3.ONE * (s[4] if s.size() > 4 else 1.0)), Vector3(s[1], 0, s[2])))
+		_stand(s[0], Transform3D(Basis(Vector3.UP, s[3]).scaled(Vector3.ONE * (s[4] if s.size() > 4 else 1.0)), Vector3(s[1], high(Vector2(s[1], s[2])), s[2])))
 	way = MeshInstance3D.new()
 	way.material_override = flat.duplicate()   # the way shines by night too
 	add_child(way)
@@ -83,6 +91,7 @@ func _init(map: DriveMap, back: Transform3D, town_at: Transform3D) -> void:
 	car.add_child(body)
 	_bright = [flag.material_override, body.material_override]
 	_headlights()
+	_lie.append_array([way.material_override, _lamps] + _bright)
 
 
 func _stand(key: String, at: Transform3D) -> MeshInstance3D:
@@ -148,7 +157,7 @@ func _wood(trees: PackedVector4Array, at: Transform3D) -> Node3D:
 	for i in trees.size():
 		var t := trees[i]
 		var p := at * Vector3(t.x, 0, t.y)
-		p.y = 0.0
+		p.y = high(Vector2(p.x, p.z))
 		var c := Vector3i(floori(p.x / CELL), floori(p.z / CELL), i % 3 if t.w < 1.0 else 2 + int(t.w))
 		if not cells.has(c):
 			cells[c] = []
@@ -170,19 +179,57 @@ func _wood(trees: PackedVector4Array, at: Transform3D) -> Node3D:
 	return all
 
 
+# ---------------------------------------------------------------- the land
+
+## The valley's own snow, rock and wild rivers, and its heights.
+func _land() -> void:
+	var sheet := (load(TouristMap.ART + "minimap_height.png") as Texture2D).get_image()   # each pixel's four bytes are one float, 256 m up
+	_row = sheet.get_width()
+	_high = sheet.get_data().to_float32_array()
+	for i in _high.size():
+		_high[i] -= 256.0
+	paint.set_shader_parameter("heights", ImageTexture.create_from_image(Image.create_from_data(_row, sheet.get_height(), false, Image.FORMAT_RF, _high.to_byte_array())))
+	paint.next_pass.set_shader_parameter("heights", paint.get_shader_parameter("heights"))
+	var ink := {"snow": ShaderMaterial.new(), "rock": ShaderMaterial.new(), "wate": flat}
+	ink.snow.shader = preload("res://shaders/minimap_snow.gdshader")
+	ink.snow.set_shader_parameter("light", load(TouristMap.ART + "minimap_light.png"))
+	ink.snow.set_shader_parameter("heights", paint.get_shader_parameter("heights"))
+	ink.rock.shader = preload("res://shaders/minimap_rock.gdshader")
+	ink.peak = ink.rock
+	_lie.append_array([ink.snow, ink.rock])
+	var lib := (load("res://assets/models/minimap_land.glb") as PackedScene).instantiate()
+	for n: MeshInstance3D in lib.find_children("*", "MeshInstance3D", true, false):
+		var m := MeshInstance3D.new()
+		m.mesh = n.mesh
+		m.material_override = ink[String(n.name).left(4)]
+		add_child(m)
+	lib.free()
+
+
+## How high the ground is at `p`, in the road's space.
+func high(p: Vector2) -> float:
+	if not is_nan(_level):
+		return _level
+	var q := ((p - Vector2(LAND.x, LAND.y)) / LAND.z).clamp(Vector2.ZERO, Vector2(_row - 1.001, _high.size() / _row - 1.001))
+	var i := int(q.x) + int(q.y) * _row
+	var k := q - q.floor()
+	return lerpf(lerpf(_high[i], _high[i + 1], k.x), lerpf(_high[i + _row], _high[i + _row + 1], k.x), k.y)
+
+
+## Where the picture is taken from, so that no hill behind the truck hides it: `behind` from the truck to the camera.
+func lie(behind: Vector2, wide: float) -> void:
+	for m in _lie:
+		m.set_shader_parameter("truck", car.position)
+		m.set_shader_parameter("behind", behind)
+		m.set_shader_parameter("wide", wide)
+
+
 # ---------------------------------------------------------------- the painted ground
 
 func _ground(map: DriveMap, back: Transform3D, town_at: Transform3D, d: Dictionary) -> void:
 	var line := func(P: Array): return PackedVector2Array(P.map(func(q): return Vector2(q[0], q[1])))
 	var town := func(P: Array): return PackedVector2Array(P.map(func(q): return DriveMap._flat(town_at * Vector3(q[0], 0, q[1]))))
 	_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_fan(PackedVector2Array([Vector2(-900, -700), Vector2(900, -700), Vector2(900, 1500), Vector2(-900, 1500)]), 0.0, SNOW)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 8
-	for i in 900:   # the map's long dabs of two more mints
-		var c := Vector2(rng.randf_range(-330, 330), rng.randf_range(-130, 920))
-		var s := Vector2(rng.randf_range(5, 17), rng.randf_range(2, 5))
-		_fan(PackedVector2Array(range(14).map(func(k): return c + Vector2.from_angle(k * TAU / 14) * s * rng.randf_range(0.85, 1.12))), 0.03 + i * 0.00005, DABS[i % 3])
 	var lake: PackedVector2Array = line.call(d.lake)
 	var pond: PackedVector2Array = town.call(d.pond)
 	var river: PackedVector2Array = town.call(d.river)
@@ -191,21 +238,24 @@ func _ground(map: DriveMap, back: Transform3D, town_at: Transform3D, d: Dictiona
 	_ribbon(river, 0.7, 0.18, ICE, 1.9)
 	_ribbon(river, 0.45, 0.18, ICE, -2.4)
 	for w in [lake, pond]:
-		_ribbon(w + PackedVector2Array([w[0]]), 2.2, 0.10, DEEP)
-		_fan(w, 0.15, BLUE)
 		var c := Vector2.ZERO
 		for q in w:
 			c += q / w.size()
+		_level = high(c)
+		_ribbon(w + PackedVector2Array([w[0]]), 2.2, 0.10, DEEP)
+		_fan(w, 0.15, BLUE)
 		for k: Vector2 in [Vector2(-0.3, -0.25), Vector2(0.15, 0.1), Vector2(-0.1, 0.4)]:   # skate lines on the ice
 			var at := c + k * 14.0
 			_ribbon(PackedVector2Array([at + Vector2(-5, 1), at + Vector2(-1, -0.4), at + Vector2(4, 0.8)]), 0.45, 0.18, ICE)
+	_level = NAN
 	var square: PackedVector2Array = town.call(d.square)
 	_fan(square, 0.34, FLAGS)
 	for k in range(-12, 13):   # its flagstones
 		for l: Array in [[Vector2(-40, k * 3.0), Vector2(40, k * 3.0)], [Vector2(k * 3.0, -40), Vector2(k * 3.0, 40)]]:
 			for cut in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([square[0] + l[0], square[0] + l[1]]), square):
 				_ribbon(cut, 0.16, 0.345, JOINT)
-	_ribbon(line.call(d.piste), 15.0, 0.10, ICE)
+	for s: float in [-13.4, 13.4]:
+		_ribbon(line.call(d.piste), 1.6, 0.10, ICE, s)
 	_ribbon(line.call(d.piste), 12.0, 0.14, WHITE)
 	_ribbon(line.call(d.piste), 0.5, 0.18, BLUE, -3.0)
 	_ribbon(line.call(d.sled), 4.6, 0.10, DEEP)
@@ -281,18 +331,26 @@ func _post(at: Vector2, t: Vector2, half: Vector2, y0: float, y1: float, ink: Co
 	var v := t.orthogonal() * half.y
 	var P := [at - u - v, at + u - v, at + u + v, at - u + v]
 	_fan(PackedVector2Array(P), y1, ink)
+	var foot := high(at)
+	_tool.set_uv(Vector2.ZERO)
 	for i in 4:
 		var a: Vector2 = P[i]
 		var b: Vector2 = P[(i + 1) % 4]
 		_tool.set_color((ink * Color(0.72, 0.66, 0.94) if i < 2 else ink).srgb_to_linear())
 		for q in [Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y0, a.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y)]:
-			_tool.add_vertex(q)
+			_tool.add_vertex(q + Vector3.UP * foot)
 
 
+## Level, at the height of its middle.
 func _fan(P: PackedVector2Array, y: float, ink: Color) -> void:
 	_tool.set_color(ink.srgb_to_linear())
+	_tool.set_uv(Vector2(minf(y, 0.5), 0))
+	var mid := Vector2.ZERO
+	for q in P:
+		mid += q / P.size()
+	var foot := high(mid)
 	for i in Geometry2D.triangulate_polygon(P):
-		_tool.add_vertex(Vector3(P[i].x, y, P[i].y))
+		_tool.add_vertex(Vector3(P[i].x, foot + y, P[i].y))
 
 
 ## The mountain road, the pass and the side roads. Every road's lower layers lie under every road's asphalt, so where two meet no line runs across.
@@ -314,10 +372,12 @@ func _street(P: PackedVector2Array, half: float) -> void:
 ## Never ploughed to the ground: the cabin's lane and the one down to the village.
 func _packed(P: PackedVector2Array) -> void:
 	P = _soft(P)
-	_ribbon(P, 3.9, 0.19, PACK_EDGE)
-	_ribbon(P, 3.4, 0.205, PACK)
-	for s: float in [-1.35, 1.35]:
-		_ribbon(P, 0.5, 0.22, RUT, s)
+	_ribbon(P, 5.0, 0.16, PACK_EDGE)
+	_ribbon(P, 4.7, 0.18, PACK_BANK)
+	_ribbon(P, 3.7, 0.20, PACK_EDGE)
+	_ribbon(P, 3.35, 0.215, PACK)
+	for s: float in [-1.4, 1.4]:
+		_ribbon(P, 0.55, 0.23, RUT, s)
 
 
 func _dot(at: Vector2, half: float, y: float, ink: Color) -> void:
@@ -348,6 +408,17 @@ static func _soft(P: PackedVector2Array) -> PackedVector2Array:
 ## A stroke of a loaded brush along `P`, `aside` of its line, round at both ends if `round_`.
 func _ribbon(P: PackedVector2Array, half: float, y: float, ink: Color, aside := 0.0, round_ := true, st: SurfaceTool = _tool) -> void:
 	st.set_color(ink.srgb_to_linear())
+	st.set_uv(Vector2(y, 0))
+	if half > 10.0:   # a piste lies on the hill as the snow does: in narrow strips
+		var strips := ceili(half / 2.0)
+		for k in strips:
+			_ribbon(P, half / strips, y, ink, aside + half * ((2 * k + 1.0) / strips - 1.0), false, st)
+		return
+	var Q := PackedVector2Array([P[0]])
+	for i in P.size() - 1:   # no longer than 4 m a piece, or it does not follow the ground
+		for k in ceili(P[i].distance_to(P[i + 1]) / 4.0):
+			Q.append(P[i].lerp(P[i + 1], (k + 1.0) / ceilf(P[i].distance_to(P[i + 1]) / 4.0)))
+	P = Q
 	var L := PackedVector2Array()
 	var R := PackedVector2Array()
 	var n := P.size()
@@ -357,13 +428,15 @@ func _ribbon(P: PackedVector2Array, half: float, y: float, ink: Color, aside := 
 		L.append(P[i] + o * (aside + half))
 		R.append(P[i] + o * (aside - half))
 	for i in n - 1:
-		for q: Vector2 in [L[i], R[i], R[i + 1], L[i], R[i + 1], L[i + 1]]:
-			st.add_vertex(Vector3(q.x, y, q.y))
+		var a := high((L[i] + R[i]) / 2.0) + y   # level from side to side, every layer of a road as high as the others
+		var b := high((L[i + 1] + R[i + 1]) / 2.0) + y
+		for q: Vector3 in [Vector3(L[i].x, a, L[i].y), Vector3(R[i].x, a, R[i].y), Vector3(R[i + 1].x, b, R[i + 1].y), Vector3(L[i].x, a, L[i].y), Vector3(R[i + 1].x, b, R[i + 1].y), Vector3(L[i + 1].x, b, L[i + 1].y)]:
+			st.add_vertex(q)
 	for e in [0, n - 1] if round_ else []:
 		var c := (L[e] + R[e]) / 2.0
 		for k in 12:
 			for q: Vector2 in [c, c + Vector2.from_angle(k * TAU / 12) * half, c + Vector2.from_angle((k + 1) * TAU / 12) * half]:
-				st.add_vertex(Vector3(q.x, y, q.y))
+				st.add_vertex(Vector3(q.x, high(P[e]) + y, q.y))
 
 
 # ---------------------------------------------------------------- the hour
@@ -372,13 +445,16 @@ func _ribbon(P: PackedVector2Array, half: float, y: float, ink: Color, aside := 
 func _headlights() -> void:
 	_lamps = ShaderMaterial.new()
 	_lamps.shader = preload("res://shaders/minimap_glow.gdshader")
+	_lamps.set_shader_parameter("heights", paint.get_shader_parameter("heights"))
 	_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var ink := BEAM.srgb_to_linear()
 	for k in 12:
 		var a := lerpf(-0.42, 0.42, k / 12.0) - PI / 2
-		for q: Array in [[Vector2.ZERO, sin(PI * (k + 0.5) / 12.0)], [Vector2.from_angle(a) * 36.0, 0.0], [Vector2.from_angle(a + 0.07) * 36.0, 0.0]]:
-			_tool.set_color(Color(ink, q[1]))
-			_tool.add_vertex(Vector3(q[0].x, 0.42, q[0].y - 3.0))
+		for i in 9:   # in short pieces, so it follows the ground
+			for q: Vector2 in [Vector2(a, i), Vector2(a, i + 1), Vector2(a + 0.07, i + 1), Vector2(a, i), Vector2(a + 0.07, i + 1), Vector2(a + 0.07, i)]:
+				var p := Vector2.from_angle(q.x) * q.y * 4.0
+				_tool.set_color(Color(ink, sin(PI * (k + 0.5) / 12.0) * (1.0 - q.y / 9.0)))
+				_tool.add_vertex(Vector3(p.x, 0.42, p.y - 3.0))
 	_beams = MeshInstance3D.new()
 	_beams.mesh = _tool.commit()
 	_beams.material_override = _lamps
@@ -399,8 +475,9 @@ static func dark(h: float) -> float:
 func shine(h: float) -> Color:
 	var c := light(h)
 	var k := dark(h)
-	for m: ShaderMaterial in [paint, flat]:
+	for m in _lie:
 		m.set_shader_parameter("hour", c)
+	way.material_override.set_shader_parameter("hour", Color.WHITE)
 	for m in _bright:
 		m.set_shader_parameter("hour", c.lerp(Color.WHITE, 0.6))
 	for m: ShaderMaterial in [paint] + _bright:
