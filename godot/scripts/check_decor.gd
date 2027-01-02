@@ -25,6 +25,14 @@ func _tripo_items() -> String:
 		o.free()
 		if missing:
 			return "%s lost its parts %s" % [id, missing]
+	var lamp := Hands.clone_item("Item_lantern")   # it comes lit, with the flame that moves, and can be put out
+	var flame := lamp.find_child("LanternFlameMesh", true, false) as MeshInstance3D
+	var lit := flame.visible and flame.material_override is ShaderMaterial
+	Hands.glow_lantern(lamp, 0.0)
+	var out := not flame.visible
+	lamp.free()
+	if not (lit and out):
+		return "the lantern's flame: lit %s, goes out %s" % [lit, out]
 	return ""
 
 

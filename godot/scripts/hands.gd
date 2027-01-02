@@ -40,7 +40,7 @@ const SEATS_FP := {
 	"rod": {"part": "RodCork", "up": 0.075, "r": 0.0275},
 	"pick": {"part": "PickClay", "up": 0.162, "r": 0.0195},      # the miners' pick (mining.gd)
 	"icepick": {"part": "IcePick", "up": 0.118, "r": 0.025},    # Old Halvard's (pond_ice.gd), held the same way
-	"lantern": {"part": "LanternBail", "top": true, "r": 0.0095, "shoulder": Vector3(0.42, -0.3, 0.05)},   # the wire bail over the cap
+	"lantern": {"part": "LanternBail", "top": true, "r": 0.0095, "shoulder": Vector3(0.58, -0.19, 0.0)},   # the wood on its bail; the arm in from the side, so the sleeve never hides the flame
 	"wood": {"part": "SplitPiece", "side": true, "pose": "log"},   # one split piece (LogToss.piece); the hand is turned to it below, the wrist straight (Christian, 2026-12-28)
 }
 
@@ -313,8 +313,7 @@ static func clone_item(name: String, extras := false) -> Node3D:
 	var o := (src.get_meta("pack") as PackedScene).instantiate() as Node3D
 	o.transform = Transform3D.IDENTITY
 	if name == "Item_lantern":
-		for m in o.find_children("*", "MeshInstance3D", true, false):
-			m.layers = LAMP_LAYER
+		glow_lantern(o)
 	return o
 
 
@@ -891,7 +890,7 @@ func _build(key: String) -> Node3D:
 			ring.position = Vector3(-0.02, -0.07 + BAIL * 0.85, 0.03)   # held up, so its light is in view
 			g.add_child(ring)
 			l.position.y = -BAIL * 0.85
-			l.rotation.y = 0.4
+			l.rotation.y = 0.69   # its bar square to the arm (SEATS_FP shoulder)
 			ring.add_child(l)
 			_lantern = Swing.hang(ring, {"length": 0.17, "damp": 1.3, "most": 0.5})
 		_:
@@ -971,6 +970,8 @@ func _dress(g: Node3D, key: String) -> void:
 	var arm := _make_arm(spec, false)
 	if arm == null:
 		return
+	if S.has("shoulder"):
+		arm.set_meta("own_shoulder", S.shoulder)
 	host.add_child(arm)
 	if g.has_node("Piece"):   # the wood goes where the mitten closes, not the other way round
 		(g.get_node("Piece") as Node3D).transform = LogToss.in_hand(arm.transform)
@@ -997,27 +998,34 @@ static func lamp_light(l: OmniLight3D) -> void:
 	l.light_cull_mask &= ~LAMP_LAYER
 
 
+## Lights a storm lantern or a driveway one `k` bright, or puts it out (0: no flame, its glass dark). `clone_item` gives the storm lantern lit.
 static func glow_lantern(o: Node3D, k := 1.0) -> void:
-	for m in o.find_children("*", "MeshInstance3D", true, false):
-		var mi := m as MeshInstance3D
-		for i in mi.mesh.get_surface_count():
-			var mat := mi.get_active_material(i)
-			if mat == null:
-				continue
-			if mat.resource_name == "LanternGlass":
-				var gm := mat.duplicate() as StandardMaterial3D
-				gm.emission_enabled = true
-				gm.emission = Color("ff9a3c")
-				gm.emission_energy_multiplier = 0.55 * k
-				gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-				gm.albedo_color = Color("ffc47a", 0.6)   # warm glass, thin enough for the flame to show through
-				mi.set_surface_override_material(i, gm)
-			elif mat.resource_name == "LanternFlame":
-				var fm := StandardMaterial3D.new()
-				fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-				fm.albedo_color = Color("ffe6a0")
-				mi.set_surface_override_material(i, fm)
+	var post := o.find_child("LampBody", true, false) != null   # Drive_lantern: a candle, half as big again
+	var phase := randf() * 50.0
+	for mi: MeshInstance3D in o.find_children("*", "MeshInstance3D", true, false):
+		if post and not mi.name in ["LampBody", "LampPane", "LampFlame"]:
+			continue
+		if mi.layers != LAMP_LAYER:
+			mi.layers = LAMP_LAYER
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var look := ShaderMaterial.new()
+		look.set_shader_parameter("phase", phase)
+		look.set_shader_parameter("level", k)
+		look.set_shader_parameter("foot", Vector3(-0.56, 1.593, 0.0) if post else Vector3(0.0, 0.074, 0.0))
+		look.set_shader_parameter("size", 1.5 if post else 1.0)
+		match str(mi.name):
+			"LanternFlameMesh", "LampFlame":
+				look.shader = preload("res://shaders/lantern_flame.gdshader")
+				mi.material_override = look
+				mi.visible = k > 0.0
+			"LanternGlobe", "LampPane":
+				look.shader = preload("res://shaders/lantern_glass.gdshader")
+				look.set_shader_parameter("shines", 0.0 if post else 1.0)   # flat panes: one would light up whole
+				mi.material_override = look
+			"LanternBody", "LampBody":
+				look.shader = preload("res://shaders/lantern_warm.gdshader")
+				look.set_shader_parameter("paint", (mi.mesh.surface_get_material(0) as BaseMaterial3D).albedo_texture)
+				mi.material_overlay = look if k > 0.0 else null
 
 
 # ---------------------------------------------------------------- the arms (1.0 makeArm, aimArm, gripFrame, seatSpec)
@@ -1449,7 +1457,7 @@ func _straighten() -> void:
 		var arm := _arms[i] as Node3D
 		if not arm.is_visible_in_tree() or arm.has_meta("joints") or arm.get_viewport() != _cam.get_viewport():
 			continue
-		var sh := SHOULDER * Vector3(-1.0 if arm.global_basis.determinant() < 0.0 else 1.0, 1, 1)
+		var sh: Vector3 = arm.get_meta("own_shoulder", SHOULDER) * Vector3(-1.0 if arm.global_basis.determinant() < 0.0 else 1.0, 1, 1)
 		if _hand.is_ancestor_of(arm):
 			sh = _look * sh
 		sh = arm.get_meta("shoulder", sh)

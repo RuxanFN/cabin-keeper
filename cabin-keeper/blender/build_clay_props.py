@@ -1028,23 +1028,37 @@ def chimney(prof):   # a glass turned from (radius, height), open at both ends
     P = turned(prof, 4); n = 28; vs = [(r * math.cos(k * tau / n), r * math.sin(k * tau / n), z) for r, z in P for k in range(n)]
     me = bpy.data.meshes.new('g'); me.from_pydata(vs, [], [(i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k) for i in range(len(P) - 1) for k in range(n)]); me.update()
     o = bpy.data.objects.new('g', me); bpy.context.collection.objects.link(o); only(o); bpy.ops.object.shade_smooth(); return o
-@prop('lanterns', 'Item_lantern', .0011)
-def lantern(p):   # the storm lantern: its foot on 0, the top of its bail at .293 where every hook expects it
-    IRON_ = 0x2E3336; red = lumpy(0xB4402F, 0x7E2A20, .5, 60); c = p.part('LanternBody', 5200, pivot=None)
-    c.lathe([(0, .002)] + turned([(.046, .002), (.055, .008), (.056, .022), (.050, .036), (.034, .043), (.030, .049)]) + [(0, .050)], red, r=.0015); c.torus((0, 0, .0235), .0565, .0024, 0xD8A441)
-    c.cyl((0, -.0, .049), .030, .010, 0xD8A441, .003); c.ball((.046, -.024, .041), (.0075, .0075, .006), 0xD8A441)                        # the burner, the filler's cap
-    for i in range(12): a = i * tau / 12; c.ball((.031 * math.cos(a), .031 * math.sin(a), .054), .0028, 0xB9842E, .001)
-    for s in (1, -1): c.line([(s * .046, 0, .034), (s * .062, 0, .060), (s * .0635, 0, .110), (s * .060, 0, .165), (s * .042, 0, .190), (s * .024, 0, .198)], .0052, red, n=5)   # the two side tubes
-    c.torus((0, 0, .100), .0445, .0016, IRON_); c.torus((0, 0, .075), .0425, .0016, IRON_)
-    for i in range(4): a = tau / 8 + i * tau / 4; c.line([(.034 * math.cos(a), .034 * math.sin(a), .056), (.0445 * math.cos(a), .0445 * math.sin(a), .085), (.0445 * math.cos(a), .0445 * math.sin(a), .110), (.031 * math.cos(a), .031 * math.sin(a), .146)], .0016, IRON_)
-    c.lathe([(0, .142), (.032, .142), (.034, .148)] + turned([(.040, .152), (.043, .160), (.034, .170), (.026, .178), (.026, .196), (.036, .202), (.034, .210), (.018, .222), (.007, .231)]) + [(0, .236)], red, r=.0012)
-    for i in range(8): a = i * tau / 8; c.ball((.0262 * math.cos(a), .0262 * math.sin(a), .187), (.0042, .0042, .0052), 0x2A1C18, .0008)                                         # vents
-    c.torus((0, 0, .151), .0400, .0020, 0xD8A441); c.cyl((0, 0, .058), .0045, .010, 0xEFE4CC, .001)
-    b = p.part('LanternBail', 700); b.line([(-.0625, 0, .160), (-.074, 0, .200), (-.078, 0, .246), (-.071, 0, .278), (-.052, 0, .2835), (.052, 0, .2835), (.071, 0, .278), (.078, 0, .246), (.074, 0, .200), (.0625, 0, .160)], .0023, IRON_, n=6)
-    b.rod((-.050, 0, .2835), (.050, 0, .2835), .0095, walnut(0));   # straight, and as wide as a mitten
-    [b.ball((s * .0625, 0, .160), .0048, 0xD8A441) for s in (1, -1)]
-    p.glass('LanternGlobe', lambda: chimney([(.029, .059), (.037, .070), (.041, .088), (.040, .108), (.034, .128), (.029, .143)]), (1.0, .86, .62), .35, 'LanternGlass')
-    p.glass('LanternFlameMesh', lambda: flame(.040, .0085, .067), (1.0, .85, .5), 1.0, 'LanternFlame')
+def tongue(h, r, z, lean=.0032):   # an oil lamp's flame, its foot at z: round and full low down, drawn out to a tip that leans and curls. UV's V runs up it (lantern_flame.gdshader)
+    P = turned([(.30, 0), (.72, .07), (.97, .19), (1, .31), (.86, .46), (.60, .62), (.34, .78), (.14, .91), (0, 1)], 4); n = 20; vs = []
+    for q, t in P: e = lean * (math.sin(t * 4.4 - .5) * t * 1.1 + .4 * t * t); vs += [(r * q * math.cos(k * tau / n) + e, r * q * .86 * math.sin(k * tau / n) - e * .35, z + t * h) for k in range(n)]
+    me = bpy.data.meshes.new('f'); me.from_pydata(vs, [], [(i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k) for i in range(len(P) - 1) for k in range(n)] + [tuple(range(n))[::-1]]); uv = me.uv_layers.new(name='UVMap').data
+    for l in me.loops: i, k = divmod(l.vertex_index, n); uv[l.index].uv = (k / n, P[i][1])
+    me.update(); o = bpy.data.objects.new('f', me); bpy.context.collection.objects.link(o); only(o); bpy.ops.object.shade_smooth(); return o
+@prop('lanterns', 'Item_lantern', .0009)
+def lantern(p):   # the storm lantern: its foot on 0, the top of its bail at .293 where every hook expects it, its flame's middle at .100 where the lights stand
+    IRON_ = 0x34302E; red = lumpy(0xB23A2A, 0x86281C, .45, 55); brass = lumpy(0xDCA443, 0xB27A28, .5, 90); c = p.part('LanternBody', 9000, pivot=None); ring = lambda n, r, a0=0.0: [(r * math.cos(a0 + i * tau / n), r * math.sin(a0 + i * tau / n)) for i in range(n)]
+    c.lathe([(0, .002)] + turned([(.047, .002), (.0555, .0055), (.0575, .013), (.0565, .023), (.0520, .032), (.0430, .0385), (.0330, .0415)]) + [(0, .043)], red, r=.0015)             # the oil tank
+    c.torus((0, 0, .0045), .0545, .0030, brass); c.torus((0, 0, .0285), .0545, .0020, brass)                                                                                        # its foot and its belt
+    with c.at((.0335, -.0305, .0365), ax=24, ay=24): c.cyl((0, 0, 0), .0090, .0075, brass, .002); c.ball((0, 0, .0080), (.0040, .0040, .0026), brass)                              # the filler's cap
+    c.lathe([(0, .040)] + turned([(.0330, .040), (.0345, .045), (.0320, .050), (.0350, .055), (.0365, .058)]) + [(0, .059)], brass, r=.0008)                                       # the gallery the globe sits in
+    for x, y in ring(16, .0362): c.ball((x, y, .0600), (.0030, .0030, .0052), brass, .0015)                                                                                         # its crown of little teeth
+    c.lathe([(0, .056)] + turned([(.0165, .057), (.0160, .0625), (.0115, .0680), (.0070, .0705)]) + [(0, .071)], brass, r=.0008)                                                    # the burner's dome, and the wick through it
+    c.box((0, 0, .069), (.0100, .0042, .0085), lambda x, y, z: mix(paint(len(x), 0xEADCBE), 0x2A1A14, ss(z, .0730, .0758)), .0012, .0008)
+    for s in (1, -1):   # the two air tubes
+        c.line([(s * .046, 0, .030), (s * .0605, 0, .044), (s * .0655, 0, .070), (s * .0655, 0, .120), (s * .0630, 0, .158), (s * .0520, 0, .181), (s * .0340, 0, .1895), (s * .020, 0, .190)], .0053, red, n=6)
+        c.torus((s * .0655, 0, .078), .0056, .0016, brass); c.torus((s * .0645, 0, .146), .0056, .0016, brass); c.ball((s * .0665, 0, .160), (.0052, .0060, .0060), brass)
+    for x, y in [(u * math.cos(1.05), v * math.sin(1.05)) for u in (1, -1) for v in (1, -1)]: c.line([(.0375 * x, .0375 * y, .056), (.0478 * x, .0478 * y, .080), (.0488 * x, .0488 * y, .102), (.0450 * x, .0450 * y, .128), (.0365 * x, .0365 * y, .154)], .0015, IRON_)   # guard wires, clear of the flame from the front and as you hold it
+    c.torus((0, 0, .0745), .0468, .0014, IRON_); c.torus((0, 0, .1345), .0435, .0014, IRON_)
+    c.lathe([(0, .151), (.0330, .151)] + turned([(.0385, .1525), (.0425, .156), (.0405, .162), (.0320, .168), (.0265, .174), (.0258, .196)]) + [(0, .197)], red, r=.0010)           # the collar and the chimney
+    c.torus((0, 0, .1545), .0415, .0021, brass)
+    for x, y in ring(10, .0262, tau / 20): c.ball((x, y, .1795), (.0036, .0036, .0060), 0x2A1712, .0006)                                                                            # its vents
+    c.lathe([(0, .196)] + turned([(.0340, .1950), (.0385, .1975), (.0360, .2030), (.0265, .2105), (.0160, .2155), (.0085, .2185)]) + [(0, .219)], red, r=.0012)                     # the hat
+    c.torus((0, 0, .1975), .0376, .0018, brass); c.ball((0, 0, .2215), (.0066, .0066, .0056), brass, .002)
+    b = p.part('LanternBail', 1300); b.line([(-.0690, 0, .160), (-.0770, 0, .200), (-.0790, 0, .246), (-.0715, 0, .278), (-.052, 0, .2835), (.052, 0, .2835), (.0715, 0, .278), (.0790, 0, .246), (.0770, 0, .200), (.0690, 0, .160)], .0023, IRON_, n=6)
+    b.rod((-.050, 0, .2835), (.050, 0, .2835), .0095, walnut(0))   # straight, and as wide as a mitten
+    for s in (1, -1): b.ball((s * .0695, 0, .160), .0046, brass); b.torus((s * .0480, 0, .2835), .0088, .0022, brass, axis=0)
+    p.glass('LanternGlobe', lambda: chimney([(.0315, .0590), (.0330, .0605), (.0325, .0630), (.0385, .0730), (.0430, .0870), (.0440, .1000), (.0415, .1160), (.0365, .1320), (.0325, .1450), (.0320, .1520)]), (1.0, .93, .80), .12, 'LanternGlass')
+    p.glass('LanternFlameMesh', lambda: tongue(.0535, .0122, .0740), (1.0, .72, .30), 1.0, 'LanternFlame')
 @prop('lanterns', 'Drive_lantern', .0052)
 def drive_lantern(p):   # the driveway's post: its crook out along -X (the game turns it over the lane), the lamp swinging from its hook
     c = p.part('LanternPost', 3200); LX, LZ = -.56, 1.62; bark = lambda x, y, z: bark_tone('', z, x, y); iron = lumpy(0x2F3437, 0x1E2224, .5, 50)
@@ -1069,7 +1083,7 @@ def drive_lantern(p):   # the driveway's post: its crook out along -X (the game 
         vs, fs = [], []
         for ux, uy in ((1, 0), (-1, 0), (0, 1), (0, -1)): n = len(vs); vs += [(ux * .066 - uy * s * .062, uy * .066 + ux * s * .062, z) for s, z in ((-1, -.108), (1, -.108), (1, .098), (-1, .098))]; fs.append((n, n + 1, n + 2, n + 3))
         me = bpy.data.meshes.new('g'); me.from_pydata(vs, [], fs); me.update(); o = bpy.data.objects.new('g', me); bpy.context.collection.objects.link(o); return moved(o, (LX, 0, LZ))
-    p.glass('LampPane', panes, (1.0, .84, .58), .30, 'LampGlass'); p.glass('LampFlame', lambda: moved(flame(.062, .014, -.030), (LX, 0, LZ)), (1.0, .82, .45), 1.0, 'LuminFlame'); p.node('LightAt', (LX, 0, LZ))
+    p.glass('LampPane', panes, (1.0, .84, .58), .30, 'LampGlass'); p.glass('LampFlame', lambda: moved(tongue(.074, .0165, -.027, .0042), (LX, 0, LZ)), (1.0, .82, .45), 1.0, 'LuminFlame'); p.node('LightAt', (LX, 0, LZ))
 
 
 # ================================================================ the gramophone, and the chest the quilts and scarves are in (Christian, 2026-12-27)

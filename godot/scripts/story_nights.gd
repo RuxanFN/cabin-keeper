@@ -420,7 +420,9 @@ static func lamp(under: Node3D, wanted: Callable, take: Callable) -> Node3D:
 	var l := Node3D.new()
 	l.position = LAMP_AT
 	under.add_child(l)
-	l.add_child(Hands.clone_item("Item_lantern"))
+	var own := Hands.clone_item("Item_lantern")
+	Hands.glow_lantern(own, 0.0)   # a match lights it (light_lamp)
+	l.add_child(own)
 	var u := Usable.new()
 	u.position = Vector3(0, 0.2, 0)
 	u.radius = 1.9
@@ -437,10 +439,13 @@ func light_lamp(l: Node3D, wanted: Callable, then: String) -> void:
 	if not wanted.call() or _busy or not l.visible:
 		return
 	_strike(LAMP_AT + Vector3(0, 0.16, 0.0), func():
+		if is_instance_valid(l):
+			Hands.glow_lantern(l)
 		get_tree().create_timer(0.5).timeout.connect(func():
 			if not is_instance_valid(l) or not wanted.call():
 				return
 			l.visible = false
+			Hands.glow_lantern(l, 0.0)   # out, for when it stands here again
 			GameState.n["lantern"] = true   # hands.gd puts it in your hand
 			Sfx.play("pick_metal")
 			mgr.toast(then)))
