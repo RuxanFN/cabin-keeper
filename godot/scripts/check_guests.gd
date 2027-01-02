@@ -298,6 +298,10 @@ func _bodies(gs: Guests) -> String:
 	for r in NbContent.roster():
 		if r.animal == "" and not Guest.has_body(r.look):
 			return "%s is in the logbook without a model" % r.name
+	for r: Dictionary in Rank.LIST:   # the page shows each one's face, and then they come
+		var u: Array = preload("res://data/quests_data.gd").UNIQUES.filter(func(q: Dictionary) -> bool: return q.key == r.get("guest", ""))
+		if r.get("guest", "") != "" and (u.is_empty() or not Guest.has_body(u[0].look)):
+			return "the rank %s announces somebody without a model" % r.name
 	for look in TownFolk.OUTFITS:
 		if not Guest.has_body(look):
 			return "a crowd outfit has no model: %s" % look

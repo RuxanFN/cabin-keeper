@@ -359,10 +359,12 @@ The special visitors, regulars, story oddballs, townsfolk and made-up guests are
   `story_data.gd` (Nick santa, Sir Rowan knight, Old Pell wizard, the Lady queen, Rudi antlers), Pip gets `girl` in
   `Guests.traveler` (guests_data.gd is generated); `generic_guest` gives its
   guests one from `TRIPO_FEMALE` / `TRIPO_MALE` by voice. No file for a key: that person stays away.
-- **Away until their model comes (Kevin, 2026-12-26; Christian makes them):** cass, ike, tilly, nell, grigor, elspeth, quill, sven and his partner
+- **Away until their model comes (Kevin, 2026-12-26; Christian makes them):** tilly, quill, and Sven's partner
   saga. `Guest.has_body(look)` keeps them out of the guests, the rides and the notebook; their stories, wishes and saves are untouched. To bring one back,
   put `tripo/<key>.glb` in and give the look a `tripo` key (`quests_data.gd`, or `road_lift.gd` for a ride): nothing else to switch on.
-  `check_guests.gd` `_bodies` fails if anyone without a model turns up.
+  `check_guests.gd` `_bodies` fails if anyone without a model turns up, or if a rank (`Rank.LIST`) announces one.
+- **The guests the ranks announce** (Ike, Nell, Cass, Elspeth, Grigor, Sven; 2027-01-02) are sculpted in `tools/tripo/sculpt_rank.py`, keys `rank_<name>`:
+  `bash conv.sh rank_ike --sculpt '{"neck": 0.075, "face": 3000, "h": 1.0}'`.
 - **Joints:** the glb has these joint nodes (Person > Torso > Head / ArmL > ElbowL ..., Person > LegL > KneeL)
   plus `HandL`/`HandR` (the mitten, read into `Guest.hand_offs` for `reach_arm`, the bowl and the ladder). Guest poses the joints
   as always; `TripoSkin` (`tripo_skin.gd`, added by `build`) copies them onto the skeleton's `b_*` bones each frame, after the

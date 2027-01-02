@@ -39,6 +39,7 @@ const WHO := {
 	"fisherman": "trudge", "mailman": "bustle", "musician": "amble", "doctor": "stride", "detective": "stroll", "hockey": "lumber",
 	"librarian": "glide", "countrygirl": "spring", "skier": "stride", "ranger": "stride", "gentleman": "shuffle", "lumberjack": "lumber",
 	"traveler": "amble", "hardhat": "trudge", "yeti": "lumber",
+	"ike": "stride", "nell": "bustle", "cass": "glide", "elspeth": "amble", "grigor": "lumber", "sven": "spring",
 	"mara": "bustle", "elias": "trudge", "hazel": "shuffle", "otto": "waddle", "bram": "lumber",
 	"bakery_clerk": "bustle", "grocery_clerk": "amble", "cafe_clerk": "spring", "diner_clerk": "bustle", "records_clerk": "amble",
 	"post_clerk": "glide", "hardware_clerk": "lumber", "clothing_clerk": "bustle", "music_clerk": "amble", "gas_clerk": "stroll", "garage_clerk": "stride",
