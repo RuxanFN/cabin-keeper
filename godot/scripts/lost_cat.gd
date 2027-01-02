@@ -293,7 +293,7 @@ func _search(dt: float) -> void:
 			Sfx.play("kitten_mew", c.global_position, 1.4, 1.0, "SFX", 8.0)
 
 
-## Small prints, one paw before the other, all the way there. A few a frame; pressed again now and then, for it keeps snowing.
+## Her prints, all four paws of them, the whole way there. A few a frame; pressed again now and then, for it keeps snowing.
 func _lay_trail(dt: float) -> void:
 	_print_t -= dt
 	if _print_t < 0.0:
@@ -305,27 +305,15 @@ func _lay_trail(dt: float) -> void:
 	for i in mini(5, _prints.size()):
 		var s: Array = _prints.pop_front()
 		if not all.is_empty():
-			all[0].print_at("cat", s[0], s[1], s[2], s[3])
+			all[0].print_at(s[4], s[0], s[1], s[2], s[3])
 
 
-## Every print of the trail: [world x, z, yaw, side].
+## Every print of the trail: [world x, z, yaw, side, foot]. The same each time it is asked.
 func steps() -> Array:
-	var way := Curve3D.new()
-	for i in TRAIL.size():
-		var lean: Vector3 = (TRAIL[mini(i + 1, TRAIL.size() - 1)] - TRAIL[maxi(i - 1, 0)]) * 0.17
-		way.add_point(TRAIL[i], -lean, lean)
-	var list := []
-	var side := 1.0
-	var d := 0.0
-	while d < way.get_baked_length() - 0.2:
-		var a := to_global(way.sample_baked(d))
-		var b := to_global(way.sample_baked(d + 0.15))
-		var dir := (b - a).normalized()
-		var p := a + Vector3(dir.z, 0, -dir.x) * 0.055 * side
-		list.append([p.x, p.z, atan2(-dir.x, -dir.z), side])
-		side = -side
-		d += 0.21
-	return list
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 707
+	var points := TRAIL.map(func(p: Vector3) -> Vector2: return Vector2(to_global(p).x, to_global(p).z))
+	return AnimalTracks.walk("cat", AnimalTracks.way(points, 0.13, rng), rng)
 
 
 # ---------------------------------------------------------------- inside your coat

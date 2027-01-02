@@ -43,11 +43,12 @@ func _stand(at: Vector3) -> void:
 
 
 ## The prompt on offer at `at` and who offers it, as the player's E would pick it.
-func _offer(at: Vector3) -> Array:
+## What can be used from `at`: [prompt, usable]. With `want`, only that prompt (the rack is in reach from the end of the dock).
+func _offer(at: Vector3, want := "") -> Array:
 	_stand(at)
 	for n in get_tree().get_nodes_in_group("interactables"):
 		var t: String = n.prompt_for(_player)
-		if t != "" and _p.is_ancestor_of(n):
+		if t != "" and (want == "" or t == want) and _p.is_ancestor_of(n):
 			return [t, n]
 	return ["", null]
 
@@ -96,6 +97,10 @@ func _ice(dock: Vector3) -> String:
 		if run <= far + 0.2 or _p.water.visible != (k == 2):
 			return "after hit %d the cracks have run %.2f (%.2f before), water shown %s" % [k + 1, run, far, _p.water.visible]
 		far = run
+		if _p.ice._bits.size() != [11, 22, 0][k]:
+			return "after hit %d there are %d splinters on the ice" % [k + 1, _p.ice._bits.size()]
+	if PondIce.plates().size() != PondIce.PLATES:
+		return "the ice breaks into %d plates, not %d" % [PondIce.plates().size(), PondIce.PLATES]
 	if not _p.is_open() or not _p.ice.broke or float(_p.ice_mat.get_shader_parameter("uOpen")) < 1.0:
 		return "three hits did not open the ice"
 	g.icePick = "back"
@@ -166,8 +171,20 @@ func _run() -> String:
 	await _frames(3)
 	if not GameState.g.hasRod or _p.rack_rod[0].visible or _player.hands.held_key != "rod":
 		return "taking the rod: hasRod %s, rack rod shown %s, held %s" % [GameState.g.hasRod, _p.rack_rod[0].visible, _player.hands.held_key]
+	o = _offer(rack)   # and back on it goes, and off it again
+	if o[0] != "E: put rod back":
+		return "no prompt to put the rod back (got '%s')" % o[0]
+	o[1].interact(_player)
+	await _frames(3)
+	if GameState.g.hasRod or not _p.rack_rod[0].visible or _player.hands.held_key == "rod":
+		return "putting the rod back: hasRod %s, rack rod shown %s, held %s" % [GameState.g.hasRod, _p.rack_rod[0].visible, _player.hands.held_key]
+	o = _offer(rack)
+	o[1].interact(_player)
+	await _frames(3)
+	if not GameState.g.hasRod or _player.hands.held_key != "rod":
+		return "the rod did not come off the rack a second time"
 	# the dock: E at the water casts
-	o = _offer(dock)
+	o = _offer(dock, "E: cast")
 	if o[0] != "E: cast":
 		return "no cast prompt on the dock (got '%s')" % o[0]
 	_f.find_chance = 0.0
@@ -227,7 +244,7 @@ func _run() -> String:
 	# the rod held far to one side while you wind: the line snaps and nothing is caught
 	_f.autopilot = false
 	_f.force_reel = 1
-	o = _offer(dock)
+	o = _offer(dock, "E: cast")
 	o[1].interact(_player)
 	await _until(func(): return _f.phase == "wait", 3.0)
 	_f.bite_at = 0.2
@@ -235,27 +252,44 @@ func _run() -> String:
 	var fails := []
 	_f.failed.connect(func(w): fails.append(w))
 	_f.press()
-	_f.cx = 6.0
 	if _f.phase != "reel":
 		return "pressing E on the bite did not start the reel (phase '%s')" % _f.phase
-	if not await _until(func(): return not fails.is_empty(), 6.0) or fails[0] != "snap" or Pond.bag().size() != 1:
+	if not await _until(func():
+		_f.cx = 6.0 if _f.fx > 56.0 else 106.0
+		return not fails.is_empty(), 12.0) or fails[0] != "snap" or Pond.bag().size() != 1:
 		return "a rod far off the fish did not snap the line (%s, bag %s)" % [fails, Pond.bag()]
 	_f.force_reel = -1
-	# pressing E early on a nibble only scares it off
-	o = _offer(dock)
+	# a click or E too soon costs nothing: the line stays out, the fish comes
+	o = _offer(dock, "E: cast")
 	o[1].interact(_player)
 	await _until(func(): return _f.phase == "wait", 3.0)
+	_f.press(false)
 	_f.phase = "nibble"
+	_f._twitch = _f.t
+	_f.nib = 0.0
 	_f.press()
-	if _f.phase != "wait":
-		return "E on a nibble should send the fish off, phase '%s'" % _f.phase
+	await _until(func(): return _f.phase != "nibble", 2.0)
+	_f.press()
+	if _f.phase != "wait" or not _f.on:
+		return "a strike too soon should do nothing, phase '%s'" % _f.phase
+	_f.bite_at = 0.0
+	await _until(func(): return _f.phase == "bite", 2.0)
+	await get_tree().create_timer(1.5).timeout
+	if _f.phase != "bite" or _f.fight.hint.word() != "Left click now!" or _f._bobber.position.y > -0.08:
+		return "a bite does not wait 1.5 s with the bobber under and its prompt (phase '%s', '%s', bobber %.2f)" % [_f.phase, _f.fight.hint.word(), _f._bobber.position.y]
+	_f.stop()
+	why = await _beginner(dock)
+	if why != "":
+		return why
+	_f.press_or_cast()
+	await _until(func(): return _f.phase == "wait", 3.0)
 	_f.stop()
 	if not _f._line.visible or not await _until(func(): return not _f._line.visible and not _f.busy(), 4.0):
 		return "the line was not wound in after stopping"
 	# something that is not a fish comes up on the line
 	_f.find_chance = 1.0
 	_f.autopilot = true
-	o = _offer(dock)
+	o = _offer(dock, "E: cast")
 	o[1].interact(_player)
 	await _until(func(): return _f.phase == "wait", 3.0)
 	_f.bite_at = 0.2
@@ -313,6 +347,43 @@ func _run() -> String:
 	if not GameState.n.brazier or GameState.n.wood != 1 or not _p.flames.visible or _p.brazier_light.light_energy < 0.5 or float(GameState.n.body) <= 41.0:
 		return "the brazier: lit %s, wood %s, flames %s, light %.2f, body %.1f" % [GameState.n.brazier, GameState.n.wood, _p.flames.visible, _p.brazier_light.light_energy, GameState.n.body]
 	print("pond check ok")
+	return ""
+
+
+## Somebody who has never fished: strikes 1.2 s late, holds the button the whole time and never moves the mouse. They get every kind of fish but the
+## two legends, and are told what to do at each step.
+func _beginner(dock: Vector3) -> String:
+	var g := GameState.g
+	var keep := [g.fish.duplicate(true), g.fishBag.duplicate(), g.learned.duplicate()]
+	var got := [0, 0]
+	_f.landed.connect(func(_k): got[0] += 1)
+	_f.failed.connect(func(_w): got[1] += 1)
+	for k in ["perch", "trout", "pike"]:
+		g.fish = {"total": 0, "caught": {}, "golden": 0, "sold": 0}
+		g.learned.erase("how_fish")
+		g["lineCatch"] = ""
+		_offer(dock)
+		_f.start()
+		await _until(func(): return _f.phase == "wait", 3.0)
+		if _f.fight.hint.word() == "" or not _f.fight.hint._c.visible:
+			return "nobody told a beginner to wait for the bobber"
+		_f.bite_at = 0.1
+		await _until(func(): return _f.phase == "bite", 3.0)
+		await get_tree().create_timer(1.2).timeout
+		_f.fish = k
+		_f.force_reel = 1
+		_f.press(false)
+		var was: int = got[0]
+		var t := Time.get_ticks_msec()
+		if not await _until(func(): return not _f.on, 45.0) or got[0] != was + 1:
+			return "a beginner lost a %s (phase '%s', prog %.2f, tension %.2f)" % [k, _f.phase, _f.prog, _f.tension]
+		print("pond check: a beginner landed a %s in %.1f s" % [k, (Time.get_ticks_msec() - t) / 1000.0])
+	_f.force_reel = -1
+	g.fish = keep[0]
+	g.fishBag = keep[1]
+	g.learned = keep[2]
+	g["lineCatch"] = ""
+	await _frames(3)
 	return ""
 
 

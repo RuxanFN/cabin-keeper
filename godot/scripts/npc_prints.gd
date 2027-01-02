@@ -2,7 +2,7 @@ class_name NpcPrints
 extends Node3D
 ## NPC footprints and footsteps (1.0 NPC_PRINT_PADS, buildPrintGeo, npcPrint, npcFoot, plantedNow, npcStep, npcPrintsClear,
 ## updateNpcPrints). Everyone who walks outside leaves a print where each foot lands: boots for people, a five-toed bare foot
-## for the Yeti, a broad paw for the polar bear, a cloven hoof for a reindeer, a round dent where the snowman lands. One
+## for the Yeti, a round dent where the snowman lands; the animals' own feet ("bear_f", "reindeer_h", "cat_f") are animal_tracks.gd's. One
 ## MultiMesh per kind; a print holds for a while, then falling snow fills it in. Porch and path snow comes from PorchSnow's
 ## cells (no print on bare boards or stones, it rides up as the snow deepens), the rest from the yard's ground collision.
 ## Footsteps: `stepped(world_pos, volume)` is emitted as each foot lands near the keeper; the audio PR plays it.
@@ -13,13 +13,8 @@ const N := 110
 const PADS := {   ## [centre x, centre z, half-width, half-length, sides, depth scale], toe toward -z
 	"boot": [[0, -.085, .11, .112, 12, .75], [0, .01, .105, .11, 12, .72], [0, .098, .101, .099, 12, .75],   ## the clay people's boot: a broad round slab of a sole...
 		[0, -.15, .06, .014, 8], [0, -.108, .078, .014, 8], [0, -.066, .08, .014, 8], [0, .075, .07, .014, 8], [0, .115, .07, .014, 8], [0, .152, .052, .014, 8]],   ## ...on chunky treads
-	"paw": [[0, .04, .085, .07, 9], [-.085, -.06, .024, .028, 6], [-.045, -.088, .025, .03, 6], [0, -.098, .026, .031, 6],
-		[.045, -.088, .025, .03, 6], [.085, -.06, .024, .028, 6], [-.05, -.135, .008, .014, 5, .7], [0, -.148, .008, .014, 5, .7],
-		[.05, -.135, .008, .014, 5, .7]],
-	"cat": [[0, .022, .037, .032, 9], [-.044, -.014, .017, .021, 6], [-.016, -.042, .017, .022, 6], [.016, -.042, .017, .022, 6], [.044, -.014, .017, .021, 6]],   ## Biscuit's (lost_cat.gd): twice hers, so its toes show in the snow map (2.5 cm a texel)
 	"yeti": [[0, .085, .1, .125, 12], [0, -.06, .112, .09, 12, .85], [-.085, -.16, .027, .036, 7], [-.044, -.182, .025, .034, 7],
 		[0, -.186, .026, .034, 7], [.044, -.18, .026, .035, 7], [.088, -.158, .028, .038, 7]],
-	"hoof": [[-.024, -.01, .02, .05, 7], [.024, -.01, .02, .05, 7], [-.034, .07, .009, .011, 5, .6], [.034, .07, .009, .011, 5, .6]],
 	"hop": [[0, 0, .17, .16, 12, 1.4]],
 	"keeper": [[0, -.085, .11, .112, 12, .6], [0, .01, .105, .11, 12, .55], [0, .098, .101, .099, 12, .6],   ## the keeper's: the same clay sole, its lugs in rows, a round one under the ball
 		[0, -.088, .03, .03, 9], [-.036, -.16, .021, .016, 7], [.036, -.16, .021, .016, 7], [-.072, -.12, .019, .018, 7], [.072, -.12, .019, .018, 7],
@@ -190,6 +185,9 @@ static func foot_down(owner: Node3D, leg: Node3D, fwd: float, i: int, amp: float
 	var f := owner.global_transform.basis.z
 	f.y = 0.0
 	f = f.normalized()
+	if AnimalTracks.FEET.has(kind + "_f"):   # its front feet are its first two
+		kind += "_f" if i < 2 else "_h"
+		i += 1   # a left foot is an even one here, and -1 in `press`
 	_down(owner, kind, leg.global_position + f * fwd, atan2(-f.x, -f.z), i, amp, Vector2.ONE * owner.scale.x)
 
 
@@ -260,7 +258,8 @@ static func under_ceiling(w: World3D, from: Vector3, skip: Array[RID] = [], porc
 ## A print at world (x, z): none inside, on bare boards or stones, or where the snow is too thin to hold one.
 func print_at(kind: String, x: float, z: float, yaw: float, side := 1.0, sc := Vector2.ONE) -> bool:
 	var d: Variant = kinds.get(kind)
-	if d == null:
+	var animal := AnimalTracks.FEET.has(kind)
+	if d == null and not animal:
 		return false
 	var loc: Vector3 = inn.to_local(Vector3(x, 0, z)) if inn else Vector3(x, 0, z)
 	if not _outside(loc.x, loc.z):
@@ -270,9 +269,14 @@ func print_at(kind: String, x: float, z: float, yaw: float, side := 1.0, sc := V
 	var ps := _snow()
 	if ps:
 		cell = ps.cell_at(loc.x, loc.z)
+		if cell != null and loc.z > 5.35 and cell.base[ps._index(cell, loc.x, loc.z)] < 0.03:
+			cell = null   # past the ragged edge of the path's snow, on the yard's: the bear left no left feet
 	if cell != null:
 		if cell.lvl < MIN_SNOW or not ps.vis_at(cell, loc.x, loc.z):
 			return false
+		if animal:
+			AnimalTracks.press(kind, Vector3(x, _cell_y(ps, cell, loc.x, loc.z), z), yaw, side, sc.x)
+			return true
 		if SnowTrails.inst:   # the shovelable snow dents like the yard's (snow.gdshader mode 3)
 			SnowTrails.inst.stamp(kind, PADS[kind], x, z, yaw, side, sc)
 			return true
@@ -294,13 +298,16 @@ func print_at(kind: String, x: float, z: float, yaw: float, side := 1.0, sc := V
 		if hit.is_empty() or _on_shop(hit.collider):
 			return false   # a shop's step, front slab or floor is swept stone and tile, not snow
 		if SnowTrails.inst and SnowTrails.inst.is_snow(hit.position):   # ground snow anywhere (the yard, the road, the town): a real dent
+			if animal:
+				AnimalTracks.press(kind, hit.position, yaw, side, sc.x)
+				return true
 			var under := SnowTrails.inst.over(hit.position)
 			if under > SnowTrails.SUNK and kind in ["boot", "keeper", "yeti"]:   # they stand on what is under a drift: a hole down to it
 				SnowTrails.inst.posthole(x, z, yaw, side, under, kind, sc)
 			else:
 				SnowTrails.inst.stamp(kind, PADS[kind], x, z, yaw, side, sc, under)
 			return true
-		if SnowTrails.inst:   # not snow (asphalt, a slab, a rail, a rock): no print at all, the old flat stamps are gone (Christian)
+		if SnowTrails.inst or animal:   # not snow (asphalt, a slab, a rail, a rock): no print at all, the old flat stamps are gone (Christian)
 			return false
 		y = hit.position.y
 	var i: int = d.idx % N
@@ -390,6 +397,8 @@ func live() -> int:
 
 
 func count_of(kind: String) -> int:
+	if not kinds.has(kind):
+		return AnimalTracks.count(kind)   # "bear", "cat"
 	var n: int = SnowTrails.inst.live_count(kind) if SnowTrails.inst else 0
 	for i in N:
 		if kinds[kind].fade[i] < 1.0:

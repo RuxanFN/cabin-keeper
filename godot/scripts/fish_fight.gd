@@ -1,7 +1,8 @@
 class_name FishFight
 extends Node3D
 ## What you see of the fight with a hooked fish (fishing.gd does the sums): its shadow under the line, turning and darting, nearer and
-## lighter as it tires, and one small bar for how tight the line is. No pad: the rest is the rod, the line and the water.
+## lighter as it tires, and one small bar that fills up as it comes in and turns red while the line is about to snap. No pad: the rest is the
+## rod, the line and the water. Over it stands the one thing to do now (`Hint.word`).
 
 const LIFT := 0.012        ## m the shadow lies over the water, under the ice's top
 const LAKE_LIFT := 0.035   ## the same on the lake, over its swell
@@ -40,8 +41,8 @@ func start() -> void:
 
 func step(dt: float, on: bool) -> void:
 	_quad.visible = on
-	hint.show_it(on)
 	if not on:
+		hint.show_it(false)
 		return
 	var v := Vector2(f.at.x - _was.x, f.at.z - _was.z) / maxf(dt, 0.001)
 	_was = f.at
@@ -60,12 +61,13 @@ func step(dt: float, on: bool) -> void:
 	_mat.set_shader_parameter("gold", 1.0 if f.fish == "golden" else 0.0)
 
 
-## The bar: green is good, red is about to snap. Under it a word only while there is something to do.
+## What to do now, in a word or two over the water, and while a fish is on the line the bar: how much of it is in, red when to let go.
+## The steps you need no telling show only while you learn (`Fishing.teach`).
 class Hint extends CanvasLayer:
-	const W := 60
+	const W := 76
 	const GOOD := Color("#91AE78")
-	const LOOSE := Color("#EFE0C4")
 	const TIGHT := Color("#D8644A")
+	const GOLD := Color("#E8B96B")
 	var f: Fishing
 	var _c := Control.new()
 
@@ -82,21 +84,32 @@ class Hint extends CanvasLayer:
 			PixelHud.fill(_c)
 			_c.queue_redraw()
 
+	func tight() -> bool:
+		return f.reeling() and (f.tension > f.band().y or f.run > 0.0)
+
 	func word() -> String:
-		if f.lead() > Fishing.NEAR_IT * 1.8:
-			return "Follow the fish"
-		if f.tension > f.band().y or f.run > 0.0 and f.reeling():
-			return "Let it run!"
-		return "" if f.reeling() or f.run > 0.0 else "Hold to reel"
+		match f.phase:
+			"wait", "nibble":
+				return "Wait till the bobber goes under" if f.teach else ""
+			"bite":
+				return "Left click now!"
+			"reel":
+				if f.run > 0.0 or tight():
+					return "Let go, it's pulling!" if f.reeling() else "Good, let it pull"
+				if f.lead() > Fishing.NEAR_IT:   # the way the fish has gone
+					return "Move the mouse right" if f.fx > f.cx else "Move the mouse left"
+				if not f.reeling():
+					return "Hold left click to reel"
+				return "Keep reeling" if f.teach else ""
+		return ""
 
 	func _draw_it() -> void:
 		var p := PixelUi.px()
 		var at := Vector2(roundf(_c.size.x / 2.0 / p), roundf(_c.size.y / p * 0.2))   # over the water, clear of your hands
-		var b := f.band()
-		var tight := f.tension > b.y
-		var shake := roundf(sin(Time.get_ticks_msec() * 0.05)) if tight else 0.0
-		var r := Rect2(Vector2(at.x - W / 2 + shake, at.y) * p, Vector2(W, 6) * p)
-		PixelHud.bar(_c, r, clampf(f.tension, 0.0, 1.0), TIGHT if tight else GOOD if f.tension >= b.x else LOOSE)
-		_c.draw_rect(Rect2(r.position + Vector2(1 + roundf((W - 2) * b.y), 0) * p, Vector2(1, 6) * p), PixelUi.CREAM)   # past here it snaps
+		if f.phase == "reel":
+			var shake := roundf(sin(Time.get_ticks_msec() * 0.05)) if f.tension > f.band().y else 0.0
+			PixelHud.bar(_c, Rect2(Vector2(at.x - W / 2 + shake, at.y) * p, Vector2(W, 7) * p), clampf(f.prog, 0.03, 1.0), TIGHT if tight() else GOOD)
 		if word() != "":
-			PixelHud.say(_c, at + Vector2(0, 11), word(), PixelUi.CREAM, 0)
+			PixelHud.say(_c, at + Vector2(0, 12), word(), GOLD if f.phase == "bite" or tight() else PixelUi.CREAM, 0)
+		if f.phase == "wait" and f.teach:
+			PixelHud.say(_c, at + Vector2(0, 23), "E: reel in", PixelUi.CREAM, 0)

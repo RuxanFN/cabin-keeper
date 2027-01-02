@@ -689,7 +689,7 @@ func _snow_views(w: World, cam: Camera3D) -> void:
 			var at := c + f * (j * 0.42 - 2.4) + side * 0.16 * s
 			n += 1 if np.print_at("boot", at.x, at.z, yaw, s) else 0
 			var b := c + f * (j * 0.5 - 2.6) - side * 0.9 + side * 0.15 * s
-			np.print_at("paw", b.x, b.z, yaw, s)
+			np.print_at("bear_f", b.x, b.z, yaw, s)
 		var a := c + side * 1.2 - f * 3.0
 		st.press_tyre(Vector2(a.x, a.z), Vector2(a.x + f.x * 6.0, a.z + f.z * 6.0), 0.0)
 		var a2 := a + side * 1.5

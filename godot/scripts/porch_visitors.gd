@@ -125,7 +125,7 @@ func quad_gait(a: Node3D, W: Dictionary, dt: float, vel: float) -> void:
 		leg.rotation.x = hip * amp
 		leg.scale.y = 1.0 - lift * (0.09 if bear else 0.07) * amp
 		if NpcPrints.planted(W, i, w) and amp > 0.3:
-			NpcPrints.foot_down(a, leg, sin_a * u.legLen * 0.5, i, amp * (0.55 if bear else 0.4), "paw" if bear else "hoof")
+			NpcPrints.foot_down(a, leg, sin_a * u.legLen * 0.5, i, amp * (0.55 if bear else 0.4), "bear" if bear else "reindeer")
 	var roll := sin(W.ph)
 	var body: Node3D = u.body
 	body.rotation.x = 0.0

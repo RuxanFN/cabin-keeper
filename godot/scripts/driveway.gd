@@ -17,7 +17,7 @@ extends DriveLane
 ## Add under the mountain inn's root (world coordinates; the inn sits at the origin).
 
 const LIB := preload("res://assets/models/driveway.glb")
-const MAIL_AT := Vector2(4.2, 12.1)   ## outside the fence, left of the gate as you leave; its door to the way in, where you and Hob walk by
+const MAIL_AT := Vector2(4.2, 12.1)   ## outside the fence, left of the gate as you leave; its door to the road, as the mail comes (Christian, 2027-01-01)
 const LAMP_COL := Color(1.0, 0.72, 0.42)
 const LAMP_ON_BELOW := 0.12   ## lamp.gd ON_BELOW: the sun's height under which lamps are lit
 const MAIL := [   ## [from, lines, coins tucked in]
@@ -202,7 +202,7 @@ func _sign() -> void:
 
 
 func _mailbox() -> void:
-	mailbox = _put("Prop_mailbox", MAIL_AT.x, MAIL_AT.y, -PI / 2.0, 0.05)
+	mailbox = _put("Prop_mailbox", MAIL_AT.x, MAIL_AT.y, 0.0, 0.05)
 	if mailbox == null:
 		return
 	_post(mailbox.global_position, 0.07, 1.1)
@@ -377,7 +377,7 @@ func read_mail() -> void:
 
 # ---------------------------------------------------------------- the deer's crossing
 
-## A deer crossed the lane before dawn: a walking line of paired hoof prints from the woods on one side to the other, a new
+## A deer walked across the lane before dawn, from the woods on one side to the other (animal_tracks.gd): a new
 ## line each night (`night` seeds it). Kept to z 36..42, past the yard's own tracks.
 func _hoof_line(night: int) -> void:
 	var tr := SnowTrails.inst
@@ -389,16 +389,13 @@ func _hoof_line(night: int) -> void:
 	var dir := 1.0 if rng.randf() < 0.5 else -1.0
 	var p := Vector2(cx(z0) - dir * 11.0, z0)
 	var head := (0.0 if dir > 0 else PI) + rng.randf_range(-0.35, 0.35)
-	var side := 1.0
+	var way := [p]
 	tr.ahead = SnowTrails.FILL * 1.2
 	while absf(p.x - cx(p.y)) < 11.5:
-		head += rng.randf_range(-0.1, 0.1)
-		var d := Vector2(cos(head), sin(head))
-		p += d * 0.42
-		side = -side
-		var at := p + Vector2(-d.y, d.x) * 0.09 * side
-		tr.stamp("hoof", NpcPrints.PADS.hoof, at.x, at.y, atan2(-d.x, -d.y), side)
-		hoof_prints += 1
+		head += rng.randf_range(-0.3, 0.3)
+		p += Vector2(cos(head), sin(head)) * 1.5
+		way.append(p)
+	hoof_prints = AnimalTracks.inst().lay(AnimalTracks.walk("deer", AnimalTracks.way(way, 0.1, rng), rng))
 	tr.ahead = 0.0
 
 
@@ -442,9 +439,9 @@ func check() -> String:
 		var p := (n as Node3D).global_position
 		if n.name.begins_with("Drive_marker"):
 			continue   # these stand on the banks' inner edge by design
-		if n == mailbox:   # outside the fence, its door to the way in: in reach from there, and clear of Hob's sled
+		if n == mailbox:   # outside the fence, its door to the road: in reach from the way in, and clear of Hob's sled
 			var walk: float = absf(p.x - MailCarrier.PATH[0].x)
-			if p.z < YardFence.FZ1 + 0.4 or p.z > 13.0 or walk < 1.1 or walk > 1.8 or n.global_basis.z.x > -0.95:
+			if p.z < YardFence.FZ1 + 0.4 or p.z > 13.0 or walk < 1.1 or walk > 1.8 or n.global_basis.z.z < 0.95:
 				return "the mailbox stands at %s, facing %s" % [p, n.global_basis.z]
 		elif on_lane(p.x, p.z, DW / 2.0 - 0.2):
 			return "%s stands on the lane at %s" % [n.name, p]

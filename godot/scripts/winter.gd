@@ -1,7 +1,7 @@
 class_name Winter
 extends Node3D
 ## The winter gets on (2.0): `amount()` goes from 0 on night 1 to 1 on the solstice (night 21) and stays there. The snow lies deeper
-## on the roofs, the sills, the fence and the banks (SnowDress), the icicles grow, and every third night the inn puts something
+## on the roofs, the sills, the fence and the banks (SnowDress), the icicles grow, and from night 9 every third night the inn puts something
 ## out for the solstice (STAGES, models: solstice.glb, blender/build_solstice.py). Only the look: no slower walking, no chores.
 ## The deeper snow and longer ice are grown over the cabin's own surfaces, so its model stays as it is. Added under the Inn.
 ## Within a night it builds up as well (`heap()`): each grown vertex holds how far it rises by the end of the night, and the shader raises it.
@@ -17,8 +17,6 @@ const HEAP_RAIL := 0.03   ## the fence
 const HEAP_SILL := 0.7    ## the windows' snow, of its own height
 const ICICLE := 0.8       ## and how much longer the icicles are
 const STAGES := [         ## [night, note, [[model, at, yaw, scale, stands on the snow]]]
-	[3, "Ada's ice lanterns are lit by the gate.", [["icelantern", Vector3(1.28, 0, 11.75), 0.4, 1.0, true], ["icelantern", Vector3(3.72, 0, 11.75), 2.1, 1.05, true]]],
-	[6, "The oat sheaf is up, for the birds.", [["sheaf", Vector3(5.0, 0, 6.5), -0.8, 1.0, true]]],
 	[9, "The spruce garlands hang along the porch.", [["garland", Vector3(-2.83, 2.3, 5.2), 0.0, 1.0, false], ["garland", Vector3(0.0, 2.3, 5.2), 0.0, 1.0, false], ["garland", Vector3(2.84, 2.3, 5.2), 0.0, 1.0, false]]],
 	[12, "Straw stars hang in the windows.", [["strawstar", Vector3(-2.05, 2.02, 2.9), 0.0, 1.0, false], ["strawstar", Vector3(-3.92, 2.02, 0.3), PI / 2, 1.0, false], ["strawstar", Vector3(3.92, 1.92, -1.9), PI / 2, 0.9, false]]],
 	[15, "The candle arches are lit on the sills.", [["candlearch", Vector3(-2.05, 1.02, 2.87), PI, 1.0, false], ["candlearch", Vector3(3.88, 1.12, -1.9), -PI / 2, 0.9, false]]],
@@ -84,7 +82,6 @@ func _ready() -> void:
 			n.owner = null
 			if p[4]:
 				OutsideProps.settle(n, 0.03)
-			_light(n, p[0], s[0])
 	var star := lib.find_child("Sol_star", true, false).duplicate() as MeshInstance3D   # the cabin's last name (Rank) brings it
 	star.name = "Star"
 	star.transform = Transform3D(Basis.from_scale(Vector3.ONE * 1.9), STAR)
@@ -96,36 +93,33 @@ func _ready() -> void:
 			mat = mat.duplicate()   # the candles share it
 			mat.emission_energy_multiplier = 9.0
 			star.set_surface_override_material(m, mat)
-	_light(star, "star", 0)
+	_light(star)
 	Rank.own(star, 7)
 	lib.free()
-	for m in _out[0].get_child(0).mesh.get_surface_count():   # the candle shines through its ice, and through the spruce
-		var mat := _out[0].get_child(0).mesh.surface_get_material(m) as StandardMaterial3D
+	var lantern: MeshInstance3D = _lanterns(true)[0]
+	for m in lantern.mesh.get_surface_count():   # the candle shines through its ice, and through the spruce
+		var mat := lantern.mesh.surface_get_material(m) as StandardMaterial3D
 		if mat.resource_name == "SolIce":
 			mat.emission_enabled = true
 			mat.emission = Color(1.0, 0.62, 0.28)
 			mat.emission_energy_multiplier = 0.2
-	for m in _out[2].get_child(0).mesh.get_surface_count():   # under the eave the moon never finds the garlands
-		var mat := _out[2].get_child(0).mesh.surface_get_material(m) as StandardMaterial3D
+	var garland: MeshInstance3D = _out[0].get_child(0)
+	for m in garland.mesh.get_surface_count():   # under the eave the moon never finds the garlands
+		var mat := garland.mesh.surface_get_material(m) as StandardMaterial3D
 		mat.emission_enabled = true
 		mat.emission = mat.albedo_color
 		mat.emission_energy_multiplier = 0.10 if mat.resource_name == "OutSnow" else 0.22
 	refresh()
 
 
-## Real light only where it falls on snow you walk past: the pair at the gate, and the star.
-func _light(n: Node3D, kind: String, stage: int) -> void:
-	if not (kind == "star" or kind == "icelantern" and stage == 3):
-		return
+## Real light only from the star.
+func _light(n: Node3D) -> void:
 	var l := OmniLight3D.new()
 	l.light_color = Color("FFB765")
-	l.omni_range = 8.0 if kind == "star" else 2.6
+	l.omni_range = 8.0
 	l.omni_attenuation = 1.6
-	l.light_energy = (3.5 if kind == "star" else 0.7) * NightSky.I2E
-	l.position = Vector3(0, 1.1, 0.5) if kind == "star" else Vector3(0, 0.55, 0)   # above its rim, or the snow on it burns out
-	if kind == "icelantern":
-		l.set_meta("flicker", l.light_energy)
-		l.add_to_group("flicker_light")
+	l.light_energy = 3.5 * NightSky.I2E
+	l.position = Vector3(0, 1.1, 0.5)
 	n.add_child(l)
 
 
@@ -194,11 +188,11 @@ func _rise() -> void:
 		w.scale = _sills[w] * Vector3(1.0, 1.0 + 0.7 * k + HEAP_SILL * h, 1.0 + 0.12 * k)
 
 
-## The ice lanterns that are out. They stand 3 cm in the snow.
-func _lanterns() -> Array:
+## The ice lanterns that are out (or `all` of them). They stand 3 cm in the snow.
+func _lanterns(all := false) -> Array:
 	var out := []
 	for i in STAGES.size():
-		if _out[i].visible:
+		if all or _out[i].visible:
 			for j in STAGES[i][2].size():
 				if STAGES[i][2][j][0] == "icelantern":
 					out.append(_out[i].get_child(j))
@@ -334,7 +328,7 @@ func _check_heap() -> String:
 func check() -> String:
 	var keep: int = GameState.g.night
 	var why := ""
-	for n in [1, 2, 3, 20, 21, 40]:
+	for n in [1, 8, 9, 20, 21, 40]:
 		GameState.g.night = n
 		refresh()
 		var shown := _out.filter(func(o): return o.visible).size()
@@ -343,6 +337,8 @@ func check() -> String:
 			why = "night %d shows %d of the solstice things, not %d" % [n, shown, want]
 		if _grown.size() - ice().size() < 4 or (n == 1) != ice().is_empty():   # the roof, the porch's, the shelter and the fence
 			why = "night %d has %d pieces of grown snow and %d of ice" % [n, _grown.size() - ice().size(), ice().size()]
+	if why == "" and (not find_children("*heaf*", "", true, false).is_empty() or _lanterns(true).any(func(l): return _inn.to_local(l.global_position).z > 11.0)):
+		why = "the oat sheaf or the lanterns by the gate are back"   # both gone for good (Christian, 2027-01-01)
 	if why == "":
 		why = _check_heap()
 	if why == "" and ice().size() < 2:

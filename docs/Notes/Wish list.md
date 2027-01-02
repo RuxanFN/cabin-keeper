@@ -61,16 +61,6 @@ Christian played `play/jan1` (the merged test build). Split over twelve chats in
 - [ ] Felled trees always land inside the fence line
 - [ ] Prompts show the left click, not E, for adding a log, taking the shovel, the axe and the like
 
-### C3 the pond
-- [ ] The oat sheaf on a pole by the cabin goes, every trace of it (Christian, 2027-01-01: "hay on a stick", "any remnant of that in the game, remove it"): `winter.gd` stage 6 and its line, `Sol_sheaf` in `build_solstice.py` and the model, notes and checks
-- [ ] The two ice lanterns outside the fence by the mailbox go (`winter.gd` stage 3, and its line "lit by the gate")
-- [ ] The mailbox faces the road, not the way in
-- [ ] The mailbox does not say MAIL (`build_clay_props.py`, the same model stands along the road)
-- [ ] Animal tracks look real (Christian, 2027-01-01: "just like one paw" and "just a straight line", it takes you out of the game): a whole set of paws, left and right, front and back, in the gait of that animal, with turns and small differences. Everywhere there are tracks: Biscuit, the lost cat trail of night 7, wild animals, visitors
-- [ ] The ice under the pick really cracks, in high quality, not a white line
-- [ ] The fishing rod can be put back
-- [ ] 3D fishing is too hard and unclear (Christian has not caught one yet): clear directions, more forgiving
-
 ### D2 nights 4 and 5
 - [ ] Guests have their own animation for drinking cocoa and their own for eating a cookie (Christian, 2027-01-01: cocoa in two hands looks like drinking soup, "looks trash"). Nothing reused from the soup or from each other
 - [ ] Cookies are really bitten (Christian, 2027-01-01: "actually takes bites out of it instead of it shrinking", "make it like GTA 6"): a piece is missing after each bite, with tooth marks and crumbs, and the cookie never gets smaller as a whole
