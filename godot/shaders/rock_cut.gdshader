@@ -21,7 +21,7 @@ void fragment() {
 	hewn_stone(w_at * 2.0, was, n, col, 1.0 - k);   // at half its size: these are a few metres high, not thirty
 	float r = 0.92;
 	v_snow = k;
-	vec3 sky = snow_glow(col, (snow_inn_inv * vec4(w_at, 1.0)).xyz, n.y) * (1.0 - k);   // the light the snow round it gets, or it is a black hole at night
+	vec3 sky = snow_glow(col, (snow_inn_inv * vec4(w_at, 1.0)).xyz, n.y) * (1.0 - k) * mix(1.0, 0.25, smoothstep(0.0, 0.3, ck_alpen.y));   // the light the snow round it gets, or it is a black hole at night; less by day, when it turned the rock blue
 	EMISSION = sky;
 	if (k > 0.0) {
 		vec3 glow;
