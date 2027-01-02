@@ -99,6 +99,9 @@ Christian played `play/jan1` (the merged test build). Split over twelve chats in
 ### E1 metal
 - [ ] All metal in the game shines like metal, none of it flat like plastic (Christian, 2027-01-01). Everything: pots, kettle, knife, axe, shovel, lanterns, stove, hinges, keys, coins, till, signs, railings, lamp posts, the train, tools and town. **Not the car** (Christian): it and the other cars, which share its shine (`car_shine.gd`), stay exactly as they look now. Each its own: polished brass and copper, brushed steel, dark iron with a soft sheen, rust where it is old. To know first: the world has no environment reflections (`car_shine.gd`: only cars get a picture to mirror), and much of the clay carries one metal value for a whole model (`clay_look.gd`, `clay.gdshader`), capped at .3 in `build_cabin_clay.py`. Solve it once in the shared look, not model by model, and measure the frame time. After the twelve chats, for it touches files of all tracks
 
+### E2 pixel icons
+- [ ] The pixel art of everything you carry, and of everything on the checklist, is redrawn (Christian, 2027-01-01: "they're all ugly and they don't read as the item they're supposed to"). Each is known at a glance at the size it is seen in the game, without its word: a clear outline, the real item's shape and colours as it looks in the game, one light, one style and one size for the whole set. Where: `godot/assets/px/` (`it_*`, the plain ones, `fd_*`), baked by `tools/bake_item_icons.py`, `bake_food_icons.py` and `bake_px.mjs`, shown by `HudHotbar` and `HelperList`. Judge them side by side and in the game at true size, with their names hidden
+
 ## Do first
 - [ ] Performance: merge the town's meshes so the processor has less to draw. On Kevin's RTX 4080 SUPER the way into town still has frames of 20 to 34 ms, and town runs at about 100 fps at 1440p. Godot's render thread would help, but it can freeze the game: leave it off (`docs/PERF.md`, "No stutter on the way into town")
 
