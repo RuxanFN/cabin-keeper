@@ -39,7 +39,7 @@ func run(player: CharacterBody3D, inn: Node3D) -> String:
 
 
 func _all() -> String:
-	for part: Callable in [_keeps, _old, _shows, _holder, _full, _split, _from_nothing]:
+	for part: Callable in [_keeps, _old, _shows, _holder, _full, _split, _chime, _from_nothing]:
 		var why: String = await part.call()
 		if why != "":
 			return why
@@ -254,6 +254,21 @@ func _split() -> String:
 		return "walking off left the axe up, or struck"
 	n.blockLog = false
 	return ""
+
+
+## A perfect blow chimes once, every third in a row with the longer chime; a good one and a miss do not, and start the row again.
+func _chime() -> String:
+	_chop._perfects = 0
+	var heard := []
+	for grade in ["perfect", "perfect", "perfect", "good", "perfect", "miss", "perfect", "perfect", "perfect"]:
+		GameState.n.merge({"blockLog": true, "logKind": null, "chops": 0, "wood": 0}, true)
+		var hit := int(Sfx.played.get("perfect_hit", 0))
+		var row := int(Sfx.played.get("perfect_run", 0))
+		_chop.do_chop(grade)
+		heard.append([int(Sfx.played.get("perfect_hit", 0)) - hit, int(Sfx.played.get("perfect_run", 0)) - row])
+	GameState.n.merge({"blockLog": false, "chops": 0, "wood": 0}, true)
+	var want := [[1, 0], [1, 0], [0, 1], [0, 0], [1, 0], [0, 0], [1, 0], [1, 0], [0, 1]]
+	return "" if heard == want else "the perfect chime came as %s, not %s" % [heard, want]
 
 
 ## With nothing left anywhere a pine still gives logs.

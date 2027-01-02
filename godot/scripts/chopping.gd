@@ -41,6 +41,7 @@ var _target := {}                        ## the sweet spot on this log's end: {a
 var _stay := 0.0                         ## s the view is still over the log
 var _give := false                       ## the firewood comes to hand once you have seen the log split
 var _teach := false                      ## this go shows its instruction (HowTo)
+var _perfects := 0                       ## perfect blows in a row, a good one ends it too
 var _seed := randf() * 6.0
 var _t := 0.0
 var _view: SplitView
@@ -271,6 +272,9 @@ func do_chop(grade: String) -> void:
 	n["chops"] = int(n.get("chops", 0)) + 1
 	var clean := grade == "perfect" or grade == "good"
 	Sfx.play("axe_" + (grade if clean else "miss"))   # the split comes when the log gives way (1.0 doChop)
+	_perfects = _perfects + 1 if grade == "perfect" else 0
+	if _perfects > 0:   # the chime the pads give a perfect (CozyPad.burst)
+		Sfx.play("perfect_run" if _perfects % 3 == 0 else "perfect_hit")
 	_kick = maxf(_kick, 2.6 if grade == "perfect" else (1.5 if grade == "good" else 1.3))
 	if clean:
 		n["chops"] = chops_needed()
