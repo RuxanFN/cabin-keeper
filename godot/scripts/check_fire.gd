@@ -83,7 +83,7 @@ func run(host: Node, player: Node3D, inn: Node3D) -> String:
 	chop.chop_now("miss")
 	for i in 90:
 		await get_tree().physics_frame
-	if not chop._view.visible or float(chop._view.mat.get_shader_parameter("crack")) < 0.2:
+	if not chop._view.guide.visible or float(chop._view.mat.get_shader_parameter("crack")) < 0.2:
 		return "a missed blow left no crack in the log"
 	if not n.blockLog or int(n.chops) != 1 or int(n.axeStreak) != 0:
 		return "a miss left blockLog %s, chops %s, streak %s" % [n.blockLog, n.chops, n.axeStreak]

@@ -74,16 +74,6 @@ Christian played `play/jan1` (the merged test build). Split over twelve chats in
 - [ ] It is obvious when you have mail (a line in the ledger, or the like)
 - [ ] Turning the sign to Open: the time lapse really runs into night (today night only falls once you are back)
 
-### C2 firewood and trees
-- [ ] Logs carry over from night to night exactly as they were. None added, none taken away
-- [ ] A stack of firewood is 20 at most
-- [ ] The log holder always shows the true number (4 showed, one was taken, 1 was left)
-- [ ] The holder inside the cabin starts empty and can be filled: the same model as in your hand, and a birch log shows as birch
-- [ ] Throwing logs on the fire is a bit faster, not too fast
-- [ ] Splitting logs with the axe is a 3D minigame
-- [ ] Felled trees always land inside the fence line
-- [ ] Prompts show the left click, not E, for adding a log, taking the shovel, the axe and the like
-
 ### C3 the pond
 - [ ] The ice under the pick really cracks, in high quality, not a white line
 - [ ] The fishing rod can be put back

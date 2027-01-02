@@ -8,13 +8,16 @@ const SHADER := preload("res://shaders/split_guide.gdshader")
 const EYE := Vector3(0, 0.50, 0.30)      ## of the view, from the log's end
 const LOOK := Vector3(0, 0, 0.055)       ## what it looks at: a little this side of it, so the prompt stays under the log's end
 const FOV := 46.0
-const LIGHT := 0.55                      ## a little warm light on the log, so its end can be read at night
+const LIT := 1 << 1                      ## the render layer of the log, its pieces and the block: near them they are lit as your own arm is
+const NEAR := Vector2(7.0, 4.0)          ## m from the block over which that light comes up
+const FULL := 1.9                        ## ... and how strong it is: it stands in for the hands' brighter sky too
 const GLIDE := 0.28                      ## s there, and back
 
 var k := 0.0                             ## 0 your own eyes .. 1 over the log
 var mat := ShaderMaterial.new()
+var guide: MeshInstance3D
 var _cam: Camera3D                       ## made when first needed: a camera added to a scene without one takes the picture
-var _lamp := OmniLight3D.new()
+var _key := DirectionalLight3D.new()     ## ... by what the hands' moon (Hands._follow_world) is brighter than the yard's: nothing by day
 var _crack_way := 0.0                    ## which way the crack runs, in the yard
 
 
@@ -23,19 +26,18 @@ func _init(r: float) -> void:
 	mat.shader = SHADER
 	var end := PlaneMesh.new()
 	end.size = Vector2.ONE * r * 2.0 * 1.05
-	var guide := MeshInstance3D.new()
+	guide = MeshInstance3D.new()
 	guide.name = "Guide"
 	guide.mesh = end
 	guide.material_override = mat
 	guide.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	guide.position.y = 0.004
 	add_child(guide)
-	_lamp.position = Vector3(-0.25, 0.55, 0.35)
-	_lamp.omni_range = 1.3
-	_lamp.light_color = Color("ffd9a8")
-	_lamp.light_specular = 0.0
-	_lamp.visible = false
-	add_child(_lamp)
+	_key.light_cull_mask = LIT
+	_key.light_specular = 0.0
+	_key.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	_key.visible = false
+	add_child(_key)
 
 
 ## The blade bit here, its edge lying along `a` (as the shader's `grain`).
@@ -50,9 +52,14 @@ func tick(dt: float, on: bool, crack: float) -> void:
 	var p := get_tree().get_first_node_in_group("player")
 	var was := k
 	k = move_toward(k, 1.0 if on and p else 0.0, dt / GLIDE)
-	visible = k > 0.0 or crack > 0.0
-	_lamp.visible = k > 0.0
-	_lamp.light_energy = LIGHT * k
+	guide.visible = k > 0.0 or crack > 0.0
+	var close := smoothstep(NEAR.x, NEAR.y, global_position.distance_to(p.global_position)) if p else 0.0
+	_key.visible = close > 0.0 and p.get("hands") != null and p.hands._sky != null
+	if _key.visible:
+		var sun: DirectionalLight3D = p.hands._sky.sun
+		_key.light_color = sun.light_color
+		_key.light_energy = maxf(0.0, 1.5 * NightSky.I2E - sun.light_energy) * FULL * close
+		_key.global_basis = Basis.looking_at(-(sun.global_basis.z * 0.6 + Vector3.UP * 0.8 + (p.global_position - global_position).normalized() * 0.6).normalized(), Vector3.UP.cross(p.global_basis.z))   # the moon's side, but from higher and more from yours: you see the log's end and its bark
 	if k == 0.0:
 		if was > 0.0 and _cam.current and p:
 			p.cam.make_current()

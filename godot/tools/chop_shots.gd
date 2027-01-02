@@ -12,8 +12,6 @@ func _snap(name: String) -> void:
 	await RenderingServer.frame_post_draw
 	var im := get_viewport().get_texture().get_image()
 	im.save_png(dir.path_join(name + ".png"))
-	var sky: NightSky = get_tree().root.find_children("*", "NightSky", true, false)[0]
-	print("light %s %.3f sun %s %.3f %s amb %.3f %s fps %.3f t %.3f" % [name, im.get_pixel(30, 420).get_luminance(), sky.sun.visible, sky.sun.light_energy, sky.sun.global_basis.z, sky.env.ambient_light_energy, sky.env.ambient_light_color, Performance.get_monitor(Performance.TIME_PROCESS), Time.get_ticks_msec() / 1000.0])
 
 
 ## Pictures `every` s for `secs`, in game time.
@@ -40,6 +38,23 @@ func _edge(name: String, t: float) -> void:
 		print("edge %s %.3f corners %s shift %s" % [name, t, far, Vector3(h.axe_pose.x, h.axe_pose.y, h.axe_pose.z)])
 
 
+## Frames in which the snow is suddenly dark.
+func _flicker(where: String, frames := 1500) -> void:
+	var was := -1.0
+	var dark := 0
+	for i in frames:
+		if where == "split":
+			inn.get_node("Chopping")._raise.t = 0.5
+		await RenderingServer.frame_post_draw
+		var at := get_viewport().get_texture().get_image().get_pixel(30, 420).get_luminance()
+		if was > 0.0 and at < was * 0.5:
+			dark += 1
+			print("dark at frame %d, %.1f s" % [i, Time.get_ticks_msec() / 1000.0])
+		else:
+			was = at
+	print("flicker %s: %d dark frames of %d, snow at %.3f" % [where, dark, frames, was])
+
+
 func _stand(at: Vector3, to: Vector3) -> void:
 	player.global_position = inn.to_global(at)
 	var d: Vector3 = inn.to_global(to) - (player.global_position + Vector3.UP * 1.6)
@@ -61,11 +76,12 @@ func _ready() -> void:
 	n.wood = 0
 	n.pile = 20
 	n.log = true
-	NightClock.hold = 21.0
+	NightClock.hold = float(OS.get_environment("CHOP_HOUR")) if OS.has_environment("CHOP_HOUR") else 21.0
 	n.fire = 70.0
 	n.cabin = 70.0
 	await get_tree().create_timer(2.0).timeout
 	Engine.max_fps = 60
+	await _flicker("yard")
 	ch.block_use()
 	n.logKind = null
 	ch._tint_log(null)
@@ -86,6 +102,12 @@ func _ready() -> void:
 		ch.chop_now(go[1])
 		await _film(go[0] + "3", 0.5, 0.016)
 		await _film(go[0] + "4", 1.2)
+	n.blockLog = true
+	n.sel = "axe"
+	ch.raise_axe(false)
+	await _flicker("split", 300)
+	n.blockLog = false
+	await get_tree().create_timer(1.0).timeout
 	await _stand(InnDress.WOODPILE_AT + Vector3(2.0, 0.05, 0.9), InnDress.WOODPILE_AT + Vector3(0, 0.5, 0))
 	await _snap("pile20")
 	n.pile = 7
@@ -96,9 +118,13 @@ func _ready() -> void:
 	await _stand(LogRack.AT + Vector3(-0.2, 0.05, 1.5), LogRack.AT + Vector3(0, 0.45, 0))
 	await _snap("rack_empty")
 	n.wood = 6
-	n.birchWood = 2
+	n.birchWood = 0
 	n.sel = "wood"
 	n.handsFree = false
+	await get_tree().create_timer(0.6).timeout
+	rack._move()
+	await _film("pine", 0.7)
+	n.birchWood = 2
 	await get_tree().create_timer(0.6).timeout
 	await _snap("rack_wood")
 	rack._move()

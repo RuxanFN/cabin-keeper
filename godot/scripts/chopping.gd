@@ -19,7 +19,7 @@ const STEP_OFF := 0.45                   ## m: walk this far with the axe up and
 const TIRED := 4.5                       ## s after which your arms give out
 const LIFT := 0.30                       ## s for it to go up
 const DROP := 0.17                       ## s from over your head into the log
-const RISE := Vector3(0, 0.80, -0.22)    ## m the arm and the axe go up and out of the picture: nothing hides the log while you aim
+const RISE := Vector3(0, 0.90, -0.40)    ## m the arm and the axe go up and out of the picture: nothing hides the log while you aim
 const EDGE := Vector3(0.19, -0.061, -0.84)  ## the middle of the blade's edge in view space in Felling's "down" pose, the hands not shifted (chop_shots.gd prints it)
 const EDGE_Z := -0.50                    ## how far before you it lands
 const STAY := [0.45, 0.95]               ## s the view stays after a blow: one that only cracks it, one that splits it
@@ -70,6 +70,7 @@ func _ready() -> void:
 		add_child(felling)
 		Boot.pump()   # behind the splash (boot.gd)
 	_view = SplitView.new(_log_r)
+	_view.position = BLOCK + Vector3.UP * (LOG_Y + 0.225)
 	add_child(_view)
 
 
@@ -352,6 +353,7 @@ func _start_split() -> void:
 		var sp := 1.0 + _rng.randf() * 0.5
 		var mi := MeshInstance3D.new()
 		mi.mesh = piece.mesh
+		mi.layers = 1 | SplitView.LIT
 		mi.set_surface_override_material(0, _log_mats[0].get_surface_override_material(0))
 		mi.position = Vector3(cos(a) * 0.04, LOG_Y, sin(a) * 0.04)
 		mi.rotation = Vector3(0, -a, 0)
@@ -472,6 +474,7 @@ func _build_block_log() -> void:
 		holder.add_child(m)
 		for mi in m.find_children("*", "MeshInstance3D", true, false):
 			_log_mats.append(mi)
+			Fire.put_on(mi, 1 | SplitView.LIT)
 	_log = holder
 	_piece_root = Node3D.new()
 	_piece_root.position = BLOCK
@@ -481,6 +484,9 @@ func _build_block_log() -> void:
 ## The stump sinks with the snow under it on the mountain: the log and its split pieces go down with it.
 func _settle() -> void:
 	var top := get_parent().find_child("StumpTop", true, false) as MeshInstance3D
+	if top and not top.layers & SplitView.LIT:
+		for mi: MeshInstance3D in top.get_parent().find_children("*", "MeshInstance3D", false, false):
+			Fire.put_on(mi, mi.layers | SplitView.LIT)
 	var dy := to_local((top.global_transform * top.get_aabb()).end).y - (LOG_Y - 0.225) if top else 0.0
 	_log.position.y = LOG_Y + dy
 	_piece_root.position.y = dy
