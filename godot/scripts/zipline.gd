@@ -333,7 +333,9 @@ func _hold_crank() -> void:
 	var sh: Vector3 = eye * (Hands.SHOULDER + Vector3(0.16, 0.0, 0.0))
 	var b := Hands._grip_frame(axis, sh - hand, 0.3) * Basis.from_scale(Vector3.ONE * ARM_K)   # the handle points at you: the fist closes round it from the right, the wrist bent
 	_winder.global_transform = Transform3D(b, hand - b * (_winder.get_meta("cup") as Vector3))
-	(_winder.get_node(^"Joints") as FpArm).reach((_winder.global_transform * Vector3(0, 0, FpArm.WRIST) + sh) * 0.5 + Vector3.DOWN * 0.06, sh)
+	var w := _winder.global_transform * Vector3(0, 0, FpArm.WRIST)
+	sh = FpArm.lean(w, sh, ARM_K)
+	(_winder.get_node(^"Joints") as FpArm).reach((w + sh) * 0.5 + Vector3.DOWN * 0.06, sh)
 
 
 ## What lay on the cable comes down as it snaps tight.

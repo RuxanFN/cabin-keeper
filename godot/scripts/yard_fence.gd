@@ -92,7 +92,7 @@ func _ready() -> void:
 	_show_stretch()
 
 
-## As high as a jump off the bank of snow beside it gets, and a step up from there.
+## As high as a jump off the bank of snow beside it gets, and a step up from there. No deeper than this: the cellar's tunnel runs under it.
 func _walls() -> void:
 	var body := StaticBody3D.new()
 	body.name = "FenceWall"
@@ -106,8 +106,8 @@ func _walls() -> void:
 		var d: Vector2 = w[1] - w[0]
 		var c := CollisionShape3D.new()
 		c.shape = BoxShape3D.new()
-		c.shape.size = Vector3(d.x + 0.12, 3.9, d.y + 0.12)
-		c.position = Vector3((w[0].x + w[1].x) / 2.0, 0.45, (w[0].y + w[1].y) / 2.0)
+		c.shape.size = Vector3(d.x + 0.12, 2.75, d.y + 0.12)
+		c.position = Vector3((w[0].x + w[1].x) / 2.0, 1.025, (w[0].y + w[1].y) / 2.0)
 		body.add_child(c)
 		_gap_wall = c   # the last one
 

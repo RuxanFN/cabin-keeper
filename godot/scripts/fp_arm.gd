@@ -100,6 +100,11 @@ func reach(elbow: Vector3, sh: Vector3) -> void:
 	far = w.length() + (inv * sh - w).length()
 
 
+## You lean in: the shoulder `sh` comes after a wrist at `w` that is farther off than your arm is long; `k` is the arm's scale.
+static func lean(w: Vector3, sh: Vector3, k: float) -> Vector3:
+	return w + (sh - w).limit_length((LONG - WRIST) * k)
+
+
 ## Where the elbow hangs for arm `a`'s wrist at `w` and its shoulder at `sh`: below the line between them and a little outward, as your own does, so the
 ## forearm drops away out of the picture instead of a whole straight arm lying across it.
 static func hang(a: Node3D, w: Vector3, sh: Vector3, k: float) -> Vector3:

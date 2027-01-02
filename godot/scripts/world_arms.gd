@@ -58,7 +58,7 @@ func straight(a: Node3D, to = null) -> void:
 	var sh: Vector3 = to if to != null else _shoulder(a)
 	var w := a.global_transform * Vector3(0, 0, FpArm.WRIST)
 	if leans:
-		sh = w + (sh - w).limit_length((FpArm.LONG - FpArm.WRIST) * size)
+		sh = FpArm.lean(w, sh, size)
 	(a.get_meta("joints") as FpArm).reach((w + sh) * 0.5, sh)
 	a.visible = true
 
