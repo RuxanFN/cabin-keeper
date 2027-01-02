@@ -45,7 +45,8 @@ it running again, and it stays alive from then on.
 - **Gear:** in Glimmer Hollow, frozen into the rock; break it out with the lent pick.
 - **Control key:** on a hook in the fishing village's bait shop, swapped for any fish.
 
-They can be found in any order and are never lost. There is no quest log to follow: the trail map in the lodge gets a pencil mark at each place.
+They can be found in any order and are never lost. The trail map in the lodge gets a pencil mark at each place.
+Since 2027-01-01 (Kevin: players could not tell where to go) the notebook's Quests tab lists each part, says how to get it and leads you there on the minimap.
 
 
 ## The lift is broken at first (Kevin, 2026-12-29)

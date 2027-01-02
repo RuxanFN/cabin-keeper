@@ -12,7 +12,7 @@ var _queue: Array = []
 var _busy := false
 
 
-## kind: "person" (r = roster entry), "animal" (r), "fish" (r = {key}).
+## kind: "person" (r = roster entry), "animal" (r), "fish" and "part" (a part of the ski lift; r = {key}).
 func get_tex(key: String, kind: String, r: Dictionary) -> Texture2D:
 	if _tex.has(key):
 		return _tex[key]
@@ -30,6 +30,15 @@ func _model(job: Dictionary) -> Node3D:
 		"fish":
 			var f := Hands.clone_item("Fish_" + r.key, true)
 			return f if f != null else Hands.clone_item("Fish_trout", true)
+		"part":
+			var lib := (load("res://assets/models/clay_ski.glb") as PackedScene).instantiate()   # not a preload, as in ski_gear.gd
+			var p := lib.find_child("Part_" + r.key, true, false) as Node3D
+			p.owner = null
+			p.get_parent().remove_child(p)
+			lib.free()
+			var on := Node3D.new()
+			on.add_child(p)
+			return on
 		"animal":
 			var pv := PorchVisitors.new()
 			var a := pv.make_animal(r.animal, r.get("red", false))
@@ -62,10 +71,11 @@ func _run() -> void:
 func _shoot(job: Dictionary) -> Image:
 	if DisplayServer.get_name() == "headless":
 		return null
-	var fish: bool = job.kind == "fish"
+	var part: bool = job.kind == "part"
+	var fish: bool = job.kind == "fish" or part
 	var animal: bool = job.kind == "animal"
-	var W := 840 if fish else 480
-	var H := 390 if fish else 640
+	var W := 480 if part else 840 if fish else 480
+	var H := 480 if part else 390 if fish else 640
 	var vp := SubViewport.new()
 	vp.size = Vector2i(W, H)
 	vp.own_world_3d = true

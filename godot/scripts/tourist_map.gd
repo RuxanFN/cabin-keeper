@@ -426,7 +426,7 @@ func _click() -> void:
 		GameState.g.route = {}
 		Sfx.play("page_down")
 	else:
-		GameState.g.route = {"name": _under.name, "x": _under.at.x, "z": _under.at.y, "u": _under.uv.x, "v": _under.uv.y}
+		DriveMap.head_for(_under)
 		Sfx.play("flip")
 	_wait = 0.0
 

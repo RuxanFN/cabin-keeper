@@ -352,6 +352,8 @@ static func quest_pages() -> Array:
 	var P := []
 	for i in range(0, maxi(1, L.size()), QUEST_PER_PAGE):
 		P.append({"tab": 4, "kind": "quests", "from": i})
+	if SkiHill.begun():   # the ski lift: first while there is something to do, behind the friends once it runs
+		P.insert(P.size() if SkiHill.book().runs else 0, {"tab": 4, "kind": "ski"})
 	if P.size() % 2:
 		P.append({"tab": 4, "kind": "quests", "from": L.size() + 99})
 	return P

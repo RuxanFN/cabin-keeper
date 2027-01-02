@@ -16,7 +16,13 @@ const FOUND := {
 	"key": "A brass key. The tag says SKI LIFT.",
 }
 const NAMES := {"belt": "the belt", "gear": "the gear", "key": "the key", "chair": "a chair"}
-const PLACES := {"belt": "the garage", "gear": "Glimmer Hollow", "key": "the bait shop"}
+## for the notebook's page: what it is called, how you get it, and the place on the map (drive_map.gd)
+const ERRANDS := {
+	"belt": ["Belt", "Dell sells one at the gas station garage for 15 coins.", "Gas Station"],
+	"gear": ["Gear", "Frozen in the wall down in the Crystal Mine. Borrow a pick there.", "Crystal Mine"],
+	"key": ["Key", "Swap any fish for it at the bait shop.", "Fishing Village"],
+}
+const PLACE := "Ski Hill"
 const OPENS := 7.0
 const SHUTS := 20.0
 const LATE := 24.0                      ## and once the slope lamps are lit
@@ -74,7 +80,8 @@ var _lamp := 0
 
 # ---------------------------------------------------------------- what the save knows
 
-## `found`: parts carried, `fitted`: parts in the motor, `chair`: the fallen one hangs again, `runs`: it has been started, `read`: the trail map.
+## `found`: parts carried, `fitted`: parts in the motor, `chair`: the fallen one hangs again, `runs`: it has been started, `read`: the trail map,
+## `seen`: you have been here.
 ## Skiing (ski_run.gd) adds `down`: runs skied, `best` and `splits`: s, `paid`: [the day, stars paid for], `won`: prizes.
 ## `lamps`: the slope lamps are bought.
 static func book() -> Dictionary:
@@ -85,6 +92,12 @@ static func book() -> Dictionary:
 
 static func has(part: String) -> bool:
 	return part in book().found or part in book().fitted
+
+
+## Mending it is in the notebook's Quests (nb_page.gd) once you have been here or hold a part.
+static func begun() -> bool:
+	var b := book()
+	return b.get("seen", false) or b.runs or b.get("chair", false) or b.get("read", false) or PARTS.any(has)
 
 
 static func give(part: String) -> void:
@@ -592,8 +605,8 @@ func open() -> void:
 	puffs.windy = true
 	puffs.layers = Fire.SNOW_LAYER
 	_smoke.add_child(puffs)
-	_use("motor", Transform3D(lift.line.frame, lift.line.foot) * Vector3(0, 1.0, 0.6), 2.1, _motor_says, fit)
-	_use("lever", lever.position + Vector3.UP * 0.9, 1.7, _lever_says, pull)
+	_use("motor", Transform3D(lift.line.frame, lift.line.foot) * Vector3(0, 1.0, 0.6), 2.1, _motor_says, _at_motor)
+	_use("lever", lever.position + Vector3.UP * 0.9, 1.7, _lever_says, _at_lever)
 	_use("map", find_child("MapSheet", true, false).position, 2.4, func() -> String: return "E: read", read)
 	_use("chair", _lain() * Vector3(0, -1.5, 0) + Vector3.UP * 0.4, 2.6, func() -> String: return "" if lift.chairs[0].on else "E: hang up", hang)
 	_use("up", lift._mark(0.0).origin + Vector3.UP * 1.0, 1.3, _board_says, func() -> void: _board(false))
@@ -689,8 +702,25 @@ static func _list(L: Array) -> String:
 func _motor_says() -> String:
 	if not book().found.is_empty():
 		return "E: fit " + _list(book().found.map(func(p): return NAMES[p]))
-	var out := PARTS.filter(func(p): return not has(p)).map(func(p): return NAMES[p])
-	return "" if out.is_empty() else "The motor is missing " + _list(out)
+	return "" if PARTS.all(has) else "E: see what is missing"
+
+
+func _at_motor() -> void:
+	if book().found.is_empty():
+		_log()
+	else:
+		fit()
+
+
+func _at_lever() -> void:
+	pull()
+	if not book().runs:
+		_log()
+
+
+## The notebook, open at the lift's own page.
+func _log() -> void:
+	get_tree().call_group("notebook", "open_at", "ski")
 
 
 ## Every part you carry goes into the motor.
@@ -757,14 +787,8 @@ func start() -> void:
 
 
 func read() -> void:
-	var left := PARTS.filter(func(p): return not has(p))
-	if not book().get("read", false):
-		book()["read"] = true
-		_note("An old map with %s places ringed." % ["no", "a", "two", "three"][left.size()] if left.size() != 1 else "An old map with one place ringed.")
-	elif left.is_empty():
-		_note("One run, one lift, and a lookout at the top.")
-	else:
-		_note("Ringed in pencil: %s." % _list(left.map(func(p): return PLACES[p])))
+	book()["read"] = true
+	_log()
 
 
 func _board_says() -> String:
@@ -788,6 +812,12 @@ func far_from(eye: Vector3) -> float:   ## Paced
 func _physics_process(dt: float) -> void:
 	if not is_same(_shown, book()):   # a new winter from the ending (night_flow.gd) starts another game around us
 		reset()
+	if not begun():
+		var who := get_tree().get_first_node_in_group("player") as Node3D
+		if who:
+			var at := to_local(who.global_position)
+			if off_lot(at.x, at.z) < 0.0:
+				book()["seen"] = true
 	if _begun >= 0.0:
 		_begin(dt)
 	elif book().runs:

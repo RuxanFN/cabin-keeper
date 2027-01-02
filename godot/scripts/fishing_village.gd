@@ -262,7 +262,7 @@ func wares() -> Array:
 	if n > 0:
 		items.append({"id": "sell", "name": "Sell your %d fish for %d coins" % [n, Pond.pail_value(false)], "price": 0, "does": sell_catch})
 	if not SkiHill.has("key"):
-		items.append({"id": "skikey", "name": "The key on the hook, for a fish", "price": 0, "does": swap_key})
+		items.append({"id": "skikey", "name": "Ski lift key, for any fish", "price": 0, "does": swap_key})
 	return items
 
 
