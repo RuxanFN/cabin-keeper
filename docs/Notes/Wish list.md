@@ -48,6 +48,7 @@ Christian played `play/jan1` (the merged test build). Split over twelve chats in
 - [ ] The snow modelled along the sides of the roads does not match the real roadside snow's colour
 
 ### B3 windows, doors and light
+- [ ] `--check --only player` fails on the merged build: a right arm is about 1 cm longer than a real one, twice, around the car parking. Probably getting into or out of the car (`car_climb.gd`), not proven
 - [ ] Wiping a window: the camera stays still, only the arm moves
 - [ ] Leaving the window: the arm goes down out of view before the camera moves back (a floating arm today)
 - [ ] Wiping sometimes misses: it clears everything under the cloth, its whole size
@@ -87,6 +88,7 @@ Christian played `play/jan1` (the merged test build). Split over twelve chats in
 - [ ] A dial phone in the cabin. Night 5: the detective rings. The people of Maplewood Falls say Ada's granddaughter or grandson (whoever you play) keeps the cabin now; he looks into why Ada went missing and wants to see you at the police station the next day. That visit is the next day's activity
 
 ### D3 Biscuit's nights
+- [ ] The cabin's new rank announces Ranger Ike with somebody else's face: that look has no model (`quests_data.gd` "ike"; "no model for look1549140355" in the log of Christian's game, 2027-01-01). Give Ike a body, and check that everyone a rank announces has one
 - [ ] Night 7: a cutscene of Biscuit running away, as good as the others, and only once everyone is fed
 - [ ] Picking up Biscuit and the kitten: both hands, one in each, with a real hold; the lantern arm does not stay out. Putting them down just as good, no teleporting
 - [ ] Biscuit has the bell in the mouth after being put down
