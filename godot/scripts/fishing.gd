@@ -1,11 +1,14 @@
 class_name Fishing
 extends Node
 ## Fishing (port PR 16; 1.0 `startFishing`, `fishPress`, `updateFishing`, `reelFish`, `drawFishPad`, `landFish`, `landFind`,
-## `poseRod`): E at the open water with Ada's rod casts; the bobber flies out, floats, nibbles; when it plunges press E to set
-## the hook (early only scares it off); then the fight, out in the water (fish_fight.gd): the fish darts from side to side and now and
-## then bolts, you follow it with the rod (the mouse, left and right) and hold E or the left button to wind in. Rod far off the fish, or
-## winding while it bolts, the line tightens and past the red it snaps; `need` seconds wound in the green bring it to your feet.
-## Bait from the fishing village (FishData.BAITS) is used up one a bite. lake_pond.gd runs the same thing on the valley's lake.
+## `poseRod`): E at the open water with Ada's rod casts; the bobber flies out, floats, twitches; when it goes under, a left
+## click or E sets the hook (too soon costs nothing; only E on a still bobber winds the line in);
+## then the fight, out in the water (fish_fight.gd): the fish darts from side to side and now and then bolts, you lead the rod after it (the
+## mouse, left and right; it drifts after the fish by itself too) and hold E or the left button to wind in. Rod far off the fish, or winding
+## while it bolts, the line tightens, and a good while in the red snaps it; `need` seconds wound in bring it to your feet.
+## The first time, and after three bad goes (HowTo "fish"), `teach` is on: every step is spelled out. Till your first catch it is `gentle` too:
+## the bites come sooner and wait longer, and the fish is slower. What to do now is always written over the water (fish_fight.gd Hint).
+## Bait from the fishing village (FishData.BAITS) is used up one a hooked fish. lake_pond.gd runs the same thing on the valley's lake.
 ## The rod and bait upgrades widen the green and speed up the bites. A catch goes in the collection (`g.fish`) and hangs on your line
 ## till you take it (line_catch.gd), then in the pail (`g.fishBag`); 6% of the time something else comes up (`FishData.FINDS`).
 ## State: `on`, `phase` (cast, wait, nibble, bite, reel), `at` (the bobber, cabin coordinates), `tension`, `prog`.
@@ -16,7 +19,7 @@ extends Node
 signal landed(kind: String)
 signal failed(why: String)
 
-const NEAR_IT := 12.0   ## how far off the fish the rod may be and still be over it (`cx` and `fx` run 0..112, 56 the middle)
+const NEAR_IT := 18.0   ## how far off the fish the rod may be and still be over it (`cx` and `fx` run 0..112, 56 the middle)
 
 var pond: Pond
 var on := false
@@ -30,6 +33,7 @@ var over := 0.0
 var fish := ""
 var run := 0.0
 var nib := 0.0
+var _twitch := 0.0
 var bite_at := 5.0
 var sag := 0.3
 var cx := 56.0
@@ -42,6 +46,7 @@ var vx := 1.0
 var autopilot := false
 var force_reel := -1
 var find_chance := 0.06
+var teach := false      ## this go shows its instructions
 var last_catch := ""   ## kind of the last fish landed, for checks
 var _use: Usable
 var _line: MeshInstance3D
@@ -155,6 +160,7 @@ func start() -> void:
 	Sfx.play("fish_rod")
 	t = 0.0
 	nib = 0.0
+	_twitch = -9.0
 	tension = 0.5
 	prog = 0.0
 	slack = 0.0
@@ -168,9 +174,7 @@ func start() -> void:
 	_bobber.position = _tip() + Vector3(0, -HANG, 0)
 	if not FishData.bait(GameState.g).is_empty():
 		Sfx.play("fish_bait")
-	if not GameState.g.get("fishTold"):
-		GameState.g["fishTold"] = true
-		_note("When the bobber dips, left click.")
+	teach = HowTo.wanted("fish")
 
 
 ## `wind`: the line is reeled in, not lost or on a fish.
@@ -192,7 +196,7 @@ func busy() -> bool:
 
 func bite_delay() -> float:
 	var b := FishData.bait(GameState.g)
-	return (3.5 + randf() * 6.0) * (float(FishData.BAITS[b.kind].bite) if b else 1.0) * (0.62 if GameState.has_up("bait") else 1.0) * (1.35 if Fire.storm() > 0.75 else 1.0)
+	return (2.5 + randf() * (1.5 if gentle() else 4.5)) * (float(FishData.BAITS[b.kind].bite) if b else 1.0) * (0.62 if GameState.has_up("bait") else 1.0) * (1.35 if Fire.storm() > 0.75 else 1.0)
 
 
 func pick_fish() -> String:
@@ -215,17 +219,13 @@ func pick_fish() -> String:
 	return "perch"
 
 
-## E while the line is out (1.0 fishPress): reel in an idle line, or strike a bite.
-func press() -> void:
-	if phase == "wait":
+## E while the line is out (1.0 fishPress): strike a bite, or reel in an idle line (`wind_in`; not within a second of a twitch: that was a
+## strike too soon, and costs nothing).
+func press(wind_in := true) -> void:
+	if phase == "wait" and wind_in and t - _twitch > 1.0:
 		stop()
-	elif phase == "nibble":
-		phase = "wait"
-		t = 0.0
-		bite_at = bite_delay() + 2.5
-		Sfx.play("fish_rod")
-		_note("Too early. It swam off.")
 	elif phase == "bite":
+		_use_bait()
 		phase = "reel"
 		t = 0.0
 		tension = 0.35
@@ -242,7 +242,6 @@ func press() -> void:
 		ft = 0.0
 		vx = 1.0
 		Sfx.play("fish_rod")
-		_note("Hooked! Follow it with the rod, hold left click to reel.")
 
 
 ## The fish has it: one less in the tin.
@@ -266,7 +265,7 @@ func _input(e: InputEvent) -> void:
 	if e.is_action_pressed("interact") and not e.is_echo() \
 			or e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		get_viewport().set_input_as_handled()
-		press()
+		press(not e is InputEventMouseButton)
 	elif phase == "reel" and e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var k := 0.1 * float(GameState.settings.get("sens", 1.0)) * 2.0
 		cx = clampf(cx + e.relative.x * k, 6.0, 106.0)
@@ -322,14 +321,15 @@ func _process(dt: float) -> void:
 				Sfx.play("fish_nibble")
 				t = 0.0
 				fish = pick_fish()
-				_note("Bite! Left click!")
-				_use_bait()
-				pond.ring(at.x, at.z, 1.2)
+				splash_at(at)
+				pond.ring(at.x, at.z, 1.4)
 			elif randf() < dt * 0.15:
 				Sfx.play("lap", pond.to_global(at), 0.7)
 			elif t > 1.5 and randf() < dt * 0.45 and t < bite_at - 0.8:
 				phase = "nibble"
+				_twitch = t
 				Sfx.play("fish_nibble")
+				pond.ring(at.x, at.z, 0.35)
 				nib = 0.0
 		"nibble":
 			nib += dt
@@ -338,11 +338,15 @@ func _process(dt: float) -> void:
 		"bite":
 			if autopilot:
 				press()
-			elif t > (1.05 if GameState.has_up("rod") else 0.8):
+			elif t > bite_time():
 				phase = "wait"
 				t = 0.0
+				_twitch = 0.0   # a click just too late must not wind it in
 				bite_at = bite_delay()
-				_note("Too slow. It got away.")
+				_note("It let go. Wait, it will be back.")
+			elif fmod(t, 0.8) < dt:   # it tugs on
+				pond.ring(at.x, at.z, 1.2)
+				Sfx.play("fish_nibble")
 		"reel":
 			_reel(dt)
 			if not on:
@@ -350,15 +354,26 @@ func _process(dt: float) -> void:
 	if on and phase != "cast":
 		var dip := 0.0
 		if phase == "nibble":
-			dip = sin(nib / 0.35 * PI) * 0.02
+			dip = sin(nib / 0.35 * PI) * 0.012
 		elif phase == "bite":
-			dip = 0.05 + sin(_t * 30.0) * 0.01
+			dip = 0.11 * smoothstep(0.0, 0.12, t) + sin(_t * 30.0) * 0.008   # right under
 		elif phase == "reel":
 			dip = 0.03 + tension * 0.02
 		_bobber.position = Vector3(at.x, -0.005 + sin(_t * 2.2) * 0.006 - dip, at.z)
 	sag = (1.0 - minf(1.0, tension * 1.3)) * 0.35 if phase == "reel" else 0.3 * clampf((t - RELEASE) / FLY, 0.0, 1.0) if phase == "cast" else 0.3
 	_draw_line(_bobber.position)
 	fight.step(dt, on and phase == "reel")
+	fight.hint.show_it(phase != "cast")
+
+
+## How long a bite waits for you, s.
+func bite_time() -> float:
+	return 6.0 if gentle() else 3.2 if GameState.has_up("rod") else 2.4
+
+
+## Nothing caught yet, or the last three got away.
+func gentle() -> bool:
+	return teach or int((GameState.g.get("fish", {}) as Dictionary).get("total", 0)) == 0
 
 
 func _middle() -> Vector3:
@@ -416,7 +431,7 @@ func _reel(dt: float) -> void:
 		ft = 1.1 if bolt else (0.8 + randf() * 1.4) / float(P.tugs)
 	if run > 0.0:
 		run -= dt
-	var sp: float = float(FishData.SPEED.get(fish, 18.0)) * (2.3 if run > 0.0 else 1.0)
+	var sp: float = float(FishData.SPEED.get(fish, 18.0)) * (0.6 if gentle() else 0.85) * (2.0 if run > 0.0 else 1.0)
 	var d2 := Vector2(tx - fx, ty - fy)
 	var dd := maxf(d2.length(), 0.0001)
 	var st := minf(dd, sp * dt)
@@ -426,29 +441,38 @@ func _reel(dt: float) -> void:
 	fy += d2.y / dd * st
 	if autopilot:
 		cx = fx
+	else:   # the line draws the rod after the fish
+		cx = move_toward(cx, fx, (12.0 if gentle() else 5.0) * dt)
 	var d := lead()
-	var target := clampf(0.16 + maxf(0.0, d - NEAR_IT) / 36.0 + (0.26 if rl else -0.08) + (0.26 if run > 0.0 else 0.0), 0.0, 1.3)
+	var target := clampf(0.16 + maxf(0.0, d - NEAR_IT) / 36.0 + (0.26 if rl else -0.08) + (0.40 if run > 0.0 else 0.0), 0.0, 1.3)
 	tension = lerpf(tension, target, minf(1.0, dt * (2.2 if good else 2.8)))
 	var in_band := tension >= band.x and tension <= band.y
 	if rl and in_band:
 		prog += dt / float(P.need)
 	elif not rl:
-		prog = maxf(0.0, prog - dt * 0.03)
+		prog = maxf(0.0, prog - dt * 0.012)
 	over = over + dt if tension > band.y else maxf(0.0, over - dt)
-	slack = slack + dt if (not rl and d > 24.0) else 0.0
-	if over > (1.5 if good else 1.1):
+	slack = slack + dt if (not rl and d > 30.0) else 0.0
+	if over > snap_time():
 		Sfx.play("fish_snap")
-		stop("Line snapped. Let go of the reel in the red.", false)
+		stop("The line snapped. Let go when the bar turns red.", false)
+		HowTo.played("fish", false)
 		failed.emit("snap")
 		return
-	if slack > 3.0:
-		stop("It slipped off. Follow it with the rod.")
+	if slack > 6.0:
+		stop("It slipped off. Hold left click to reel it in.")
+		HowTo.played("fish", false)
 		failed.emit("slack")
 		return
 	if prog >= 1.0:
 		land()
 		return
-	at = _middle() + _right * ((fx - 56.0) / 44.0 * 0.78) - away * ((fy - 38.0) / 30.0 * 0.5 + prog * 0.2)   # nearer as it tires
+	at = _middle() + _right * ((fx - 56.0) / 44.0 * 0.78) - away * ((fy - 38.0) / 30.0 * 0.5 * (1.0 - prog * 0.7) + prog * 0.45)   # nearer as it tires
+
+
+## Seconds in the red before it snaps.
+func snap_time() -> float:
+	return 3.5 if gentle() else 3.0 if GameState.has_up("rod") else 2.3
 
 
 func band() -> Vector2:
@@ -457,6 +481,7 @@ func band() -> Vector2:
 
 ## 1.0 landFish(): into the collection (the notebook's fish page lists it) and up onto your line, to look at and take.
 func land() -> void:
+	HowTo.played("fish", true)
 	if randf() < find_chance:
 		land_find()
 		return
@@ -483,7 +508,7 @@ func land() -> void:
 		what = ("%s! %s" % [String(F.name), (rl + ". New notebook page.") if first else (rl + ".")])
 	_announce(what)
 	if g.fish.total == 1:
-		get_tree().create_timer(NAME_AFTER + 1.6).timeout.connect(func(): _note("First fish! E to unhook. Cook or sell."))
+		get_tree().create_timer(NAME_AFTER + 1.6).timeout.connect(func(): _note("Your first fish! Look at it and press E to take it."))
 	if g.fish.total == 10 and not pond is LakePond:
 		get_tree().create_timer(NAME_AFTER + 1.8).timeout.connect(func(): _note("Ten fish from Ada's pond."))
 	last_catch = k

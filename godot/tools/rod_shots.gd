@@ -1,7 +1,7 @@
 extends Node
 ## Dev helper: `godot --path godot -- --inn --rod-shots <existing dir>` saves Ada's clay rod at every step off the dock: carried, the
 ## cast frame by frame, waiting, the bite, the strike, the reel (slack, tight, a bolt), the catch hauled up,
-## every fish and find on the line, a walk with one, the line wound in, and the rod on its rack.
+## every fish and find on the line, a walk with one, the line wound in, and the rod put back on its rack and taken again.
 ## Added by mountain_inn.gd.
 
 var dir := ""
@@ -89,6 +89,23 @@ func _ready() -> void:
 	player.cam.rotation.x = -0.9
 	await get_tree().create_timer(0.8).timeout
 	await _snap("11_look_down")
+	# back on its rack and off it again, through your own eyes
+	player.global_position = pond.rack_rod[0].global_position + pond.global_basis * Vector3(-0.3, 0.0, 1.15)
+	player.global_position.y = pond.to_global(Vector3(0, 0.3, 0)).y
+	await get_tree().create_timer(0.3).timeout
+	var to := pond.rack_rod[0].global_position + Vector3.UP * 0.7 - (player.global_position + Vector3.UP * 1.6)
+	player.rotation.y = atan2(-to.x, -to.z)
+	player.cam.rotation.x = atan2(to.y, Vector2(to.x, to.z).length())
+	await get_tree().create_timer(1.0).timeout
+	for way in ["18_back", "19_taken"]:
+		print("ROD prompt: ", player._target.label.call() if player._target else "none")
+		await _snap(way + "_00")
+		if player._target:
+			player._target.interact(player)
+		for i in 16:
+			await get_tree().create_timer(0.05).timeout
+			await _snap("%s_%02d" % [way, i + 1])
+		await get_tree().create_timer(0.8).timeout
 	GameState.g["hasRod"] = false
 	pond.sync_pail()
 	var cam := Camera3D.new()

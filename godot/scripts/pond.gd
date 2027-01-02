@@ -137,6 +137,7 @@ func _build_ice() -> void:
 	ice_mat.shader = load("res://shaders/pond_ice.gdshader")
 	ice_mat.set_shader_parameter("uPond", Vector4(C.x, C.y, RX, RZ))
 	ice_mat.set_shader_parameter("uHole", Vector3(HOLE.x, HOLE.y, HOLE_R))
+	ice_mat.set_shader_parameter("uSeed", PondIce.seeds())
 	var m := _mesh(st.commit(), ice_mat, Vector3.ZERO)
 	m.name = "Ice"
 	m.layers = Fire.SNOW_LAYER   # not lit by the hearth through the wall
@@ -372,16 +373,34 @@ func _build_rack() -> void:   # Ada's rod rack at the head of the dock
 	rk.position = Vector3(DOCK_X + 0.95, -0.07, DOCK0 + 0.35)   # the snow lies 6 cm below the yard's zero here
 	rk.rotation.y = -PI / 2.0 + 0.2
 	add_child(rk)
+	rk.add_child(PutBack.new(stand, _rod_done, func(): return false))   # its shape glows there while you hold it, as the shovel's does
 	var u := _usable(rk.position + Vector3(0, 0.7, 0), 2.0, 0.6)
-	u.label = func(): return "" if GameState.g.get("hasRod") or CarTrunk.away("rod") else "E: take rod"
+	u.label = func() -> String:
+		if GameState.g.get("hasRod"):
+			return "E: put rod back" if _rod_done() else ""
+		return "" if CarTrunk.away("rod") else "E: take rod"
 	u.used.connect(func(_p):
-		if GameState.g.get("hasRod") or CarTrunk.away("rod"):
+		if u.label.call() == "":
+			return
+		if GameState.g.get("hasRod"):
+			GameState.g["hasRod"] = false
+			GameState.g["rodLoan"] = false
+			GameState.n["sel"] = null
+			GameState.n["handsFree"] = true
+			Sfx.play("thud")
+			GameState.save_game()
+			_note("The rod is back on its rack.")
 			return
 		GameState.g["hasRod"] = true
 		GameState.n["sel"] = "rod"
 		GameState.n["handsFree"] = false
 		GameState.save_game()
 		_note("Ada's rod. Cast from the dock." if is_open() else "Ada's rod. The pond is frozen."))
+
+
+## The rod is in your hand, the line in and nothing on it.
+func _rod_done() -> bool:
+	return PutBack.in_hand("rod") and LineCatch.key() == "" and not fishing.busy()
 
 
 func _usable(at: Vector3, radius: float, pick_r: float) -> Usable:

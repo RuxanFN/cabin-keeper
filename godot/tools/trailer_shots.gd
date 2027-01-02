@@ -549,7 +549,7 @@ func _pond() -> void:
 	var f: Fishing = pond.fishing
 	NightClock.hold = 16.6
 	GameState.g["hasRod"] = true
-	GameState.g["fishTold"] = true
+	GameState.g.learned["how_fish"] = true
 	GameState.n["sel"] = "rod"
 	GameState.n["handsFree"] = false
 	f.find_chance = 0.0
