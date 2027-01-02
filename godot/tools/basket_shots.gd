@@ -1,6 +1,6 @@
 extends Node3D
 ## Dev helper: shopping off the shelves in the grocery alone (no world around it), filmed ten pictures a second.
-## `godot --path godot res://tools/basket_shots.tscn -- --qa-basket <out dir> [step]`
+## `godot --path godot res://tools/basket_shots.tscn -- --qa-basket <out dir> [till] [--kinds turnip,barley,corn,milk]`
 
 var dir := ""
 var _n := 0
@@ -43,6 +43,13 @@ func _ready() -> void:
 	GameState.g = GameState.fresh_game()
 	GameState.n = GameState.fresh_night()
 	GameState.g.coins = 20
+	var kinds: Array = ShopBasket.LIST
+	if "--kinds" in a:   # a later day, every recipe known
+		kinds = Array(a[a.find("--kinds") + 1].split(","))
+		GameState.g.tutDone = true
+		GameState.g.night = 5
+		for d in Recipes.RECIPES:
+			GameState.g.up[d] = 1
 	var e := WorldEnvironment.new()
 	e.environment = Environment.new()
 	e.environment.background_mode = Environment.BG_COLOR
@@ -74,13 +81,13 @@ func _ready() -> void:
 	await stand(Vector3(0.5, 0.35, -1.15), Vector3(0.8, 0.75, -0.4))
 	cart.take_basket()
 	await idle()
-	for k in ShopBasket.LIST if not "till" in a else []:
+	for k in kinds if not "till" in a else []:
 		var at: Vector3 = ShopBasket.GOODS[k].at
-		await stand({"potatoes": Vector3(-2.7, 0.35, -1.45), "carrots": Vector3(3.0, 0.35, -1.45), "flour": Vector3(-0.35, 0.35, -2.5), "oats": Vector3(-0.35, 0.35, -3.2)}[k], at)
+		await stand({"potatoes": Vector3(-2.7, 0.35, -1.45), "carrots": Vector3(3.0, 0.35, -1.45), "flour": Vector3(-0.35, 0.35, -2.5), "oats": Vector3(-0.35, 0.35, -3.2)}.get(k, Vector3(-0.35 if at.x < 0.0 else 0.15, 0.35, at.z)), at)
 		cart.take(k)
 		await idle()
 	if "till" in a:   # straight to the counter
-		for k in ShopBasket.LIST:
+		for k in kinds:
 			cart.taken.append(k)
 			cart.box.add(k, ShopBasket.over(k))
 			await get_tree().create_timer(0.4).timeout
