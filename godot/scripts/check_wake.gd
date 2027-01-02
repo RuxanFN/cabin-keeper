@@ -218,8 +218,9 @@ static func _run(tree: SceneTree, inn: Node3D, player: Node3D) -> String:
 			if job == "hello":   # your hand comes over to pat her, and goes
 				var cat: Cat = tree.get_first_node_in_group("cat")
 				CheckHands.look(inn.get_tree().get_first_node_in_group("player"), cat.global_position + Vector3.UP * 0.25)   # you look at her, or the hand doesn't come
-				cat.pet()
 				await _frames(tree)
+				cat.pet()
+				await _frames(tree, 1)
 				if not is_instance_valid(PatHand.one):
 					return "wake: no hand pats Biscuit"
 				if not await _until(tree, 6.0, func(): return not is_instance_valid(PatHand.one)):

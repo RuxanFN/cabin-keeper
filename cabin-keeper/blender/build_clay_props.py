@@ -17,7 +17,7 @@ A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 OUT = A[A.index('--out') + 1] if '--out' in A else os.path.join(HERE, '..', '..', 'godot', 'assets', 'models')
 ONLY = A[A.index('--only') + 1].split(',') if '--only' in A else None
 TINT = {'MugRed': 0xA84338}   # what a tinted part is until the game says otherwise (white if not here)
-METAL = {'coin': (.4, .28)}   # a set that shines: how much of a metal it is, how rough. More metal is black in the hand: nothing there to mirror
+METAL = {'coin': (.2, .22)}   # a set that shines: how much of a metal it is, how rough. More metal is black in the hand: nothing there to mirror
 SETS, RES = {}, {'pantry': 1024, 'room': 2048, 'yard': 2048, 'potty': 2048, 'grass': 512, 'bags': 2048, 'keeps': 1024, 'coffee': 1024, 'groceries': 2048, 'coin': 512, 'keys': 1024, 'plant': 2048, 'birds': 1024, 'wood': 2048, 'lanterns': 2048, 'parlour': 2048, 'tools': 2048, 'drive': 2048, 'pond': 2048, 'kitchen': 2048, 'chop': 1024, 'ice': 1024, 'held': 2048, 'journal': 2048, 'stove': 4096, 'cat': 2048, 'shed': 4096, 'chores': 1024}
 def prop(kind, name, vox=.003):
     def wrap(fn): SETS.setdefault(kind, []).append((name, vox, fn)); return fn
@@ -858,7 +858,7 @@ def coin(p):   # one of them: struck gold with a milled edge, a raised rim and a
         r = np.hypot(x, y); bead = np.hypot(r - .0128, ((np.arctan2(y, x) / tau * 40) % 1 - .5) * tau / 40 * .0128); top = np.where(z > M, cabin(x, y), flake(x, y))
         return np.maximum(ss(r, .0138, .0143), np.maximum(.75 * (1 - ss(bead, .0002, .00078)), .85 * top * (r < .0120)))
     def d(x, y, z): r = np.hypot(x, y); return smax(r - R + .00026 * (1 - np.abs(np.sin(np.arctan2(y, x) * 45))), np.abs(z - M) - .0015 - .0011 * high(x, y, z), .0007)
-    c.P(d, lambda x, y, z: mix(mix(paint(len(x), 0x9A6420), 0xE6AE42, ss(high(x, y, z), .05, .6)), 0xFFDD86, .8 * ss(high(x, y, z), .6, 1)), (-R, R, -R, R, 0, 2 * M), .0001)
+    c.P(d, lambda x, y, z: mix(mix(paint(len(x), 0xC9892E), 0xF2BC48, ss(high(x, y, z), .05, .6)), 0xFFE79C, .9 * ss(high(x, y, z), .6, 1)), (-R, R, -R, R, 0, 2 * M), .0001)
 @prop('groceries', 'Wake_match', .0008)
 def match(p):   # a long fireside match, standing on its end
     c = p.part('Match', 500); c.box((0, 0, 0), (.0056, .0056, .118), lumpy(0xE8CE9C, 0xC9A468, .5, 160), .0012); c.ball((0, 0, .121), (.0062, .0062, .0092), 0xB5342A, .002)

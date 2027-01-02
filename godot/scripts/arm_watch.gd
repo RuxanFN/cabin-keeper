@@ -33,12 +33,21 @@ func _process(_dt: float) -> void:
 		_was.clear()
 
 
+## It, or what it hangs on, is gone by the time this frame is drawn.
+func _going(n: Node) -> bool:
+	while n and n != get_parent():
+		if n.is_queued_for_deletion():
+			return true
+		n = n.get_parent()
+	return false
+
+
 ## Everything in the hands' own view, hands and what they hold: each is near to where it (or the one it took over from) was a frame ago.
 func _follow(dt: float) -> void:
 	var h := get_parent() as Hands
 	var now := {}
 	for a: Node3D in h._arms:
-		if is_instance_valid(a) and not a.is_queued_for_deletion() and a.is_visible_in_tree() and a.get_viewport() == h._cam.get_viewport():
+		if is_instance_valid(a) and not _going(a) and a.is_visible_in_tree() and a.get_viewport() == h._cam.get_viewport():
 			now["%s %d" % ["left hand" if a.global_basis.determinant() < 0.0 else "right hand", a.get_instance_id()]] = a.global_transform
 	for m in get_tree().get_nodes_in_group("hand_move"):
 		if m is HandMove and m.model.visible and not m.is_queued_for_deletion():
