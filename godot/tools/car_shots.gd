@@ -129,6 +129,8 @@ func _fix_film() -> void:
 	car.trip.start_stall()
 	car.parts.set_hood(true, true)
 	fix.todo = ["lead", "clamp", "ice", "start"]
+	if "--last" in OS.get_cmdline_user_args():   # only the revs and the hood
+		fix.todo = ["start"]
 	fix.tight = 0.0
 	fix.left = 5
 	for i in 5:

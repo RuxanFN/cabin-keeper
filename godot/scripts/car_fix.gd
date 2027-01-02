@@ -18,7 +18,8 @@ const VIEWS := {   ## job -> [your eyes, what they look at, field of view]
 	"lead": [Vector3(-0.415, 1.35, 1.20), Vector3(-0.175, 1.185, 0.945), 48.0],
 	"clamp": [Vector3(0.475, 1.50, 1.37), Vector3(0.48, 1.395, 0.97), 41.0],
 	"ice": [Vector3(0.19, 1.20, 1.50), Vector3(0.18, 1.135, 1.00), 40.0],
-	"start": [Vector3(0.08, 1.45, 1.42), Vector3(0.08, 1.265, 0.98), 52.0]}
+	"start": [Vector3(0.08, 1.45, 1.42), Vector3(0.08, 1.265, 0.98), 52.0],
+	"shut": [Vector3(0.05, 2.45, 1.85), Vector3(0.05, 1.45, 1.90), 62.0]}   # the last thing: back a step, and down with the hood
 const SAY := {"lead": "Push the loose lead onto the bare plug", "clamp": "Pull left to tighten the clamp", "ice": "E: crack the ice", "start": "E: rev when she coughs"}
 const PLUG := Vector3(-0.1028, 1.165, 0.8896)       ## where the third plug's boot sits, ...
 const PLUG_OUT := Vector3(-0.8, 0.0, 0.6)           ## ... the way it points, ...
@@ -40,6 +41,9 @@ const HAND := 0.00075          ## m of hand per pixel of mouse
 const BEAT := [1.35, 1.15, 0.95]   ## s between coughs, before each catch
 const HEARD := 0.55            ## s after a cough the gas still catches
 const PATIENCE := 4            ## coughs missed before any press will do
+const LIP := Vector3(-0.17, 1.755, 1.168)   ## where your hand takes the hood, shut
+const PULL_AT := 0.7           ## s until your hand is up there, ...
+const PULL_T := 1.0            ## ... and the hood takes to come down: slowly off its stay, then it falls
 const SHAKES := ["EngineBlock", "EngineBreath", "EngineTray", "AirLid", "LeadOn"]
 
 var car: Node3D
@@ -67,6 +71,7 @@ var _job_t := 0.0              ## s into this job
 var _stay := 0.0               ## `_done` at which your hand leaves a finished job
 var _spark_in := 0.0
 var _kick := 0.0
+var _shut := 0.0               ## s into shutting the hood
 var _t := 0.0
 var _eye := Vector3.ZERO
 var _look := Vector3.ZERO
@@ -78,6 +83,8 @@ var _pinch: Node3D
 var _gas_hand: Node3D           ## your left one, clear of the engine in that view
 var _fist: Node3D
 var _hold: Node3D
+var _palm: Node3D
+var _snow: GPUParticles3D
 var _lead: MeshInstance3D
 var _rod: MeshInstance3D
 var _steel := ShaderMaterial.new()
@@ -180,6 +187,7 @@ func start(p: Node3D) -> void:
 		if a:
 			a.set_meta("cup", KNIFE_CUP)
 	_hold = _arms.arm("clamp", true)
+	_palm = _arms.arm("clamp", false)
 	for n in _n:   # moved every frame, and she stands still: smoothed between ticks they trailed behind your hand
 		_n[n].physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_rod.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -193,6 +201,9 @@ func start(p: Node3D) -> void:
 
 func stop() -> void:
 	on = false
+	if job == "shut":   # always left shut, whatever broke it off
+		car.parts.set_hood(false, true)
+		car.parts.hood.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
 	view.on = false
 	set_process_input(false)
 	if view._p:
@@ -242,6 +253,12 @@ func _build() -> void:
 	pm.initial_velocity_min = 0.5
 	pm.initial_velocity_max = 1.5
 	model.add_child(_chips)
+	_snow = Fx.crumbs(40, 0.6, 0.007, Fx.snow_crumb())   # shaken off the hood as it lands
+	var sm := _snow.process_material as ParticleProcessMaterial
+	sm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	sm.emission_box_extents = Vector3(0.6, 0.02, 0.05)
+	_snow.position = at(LIP * Vector3(0, 1, 1))
+	model.add_child(_snow)
 
 
 func _next_job() -> void:
@@ -429,9 +446,16 @@ func _show(dt: float) -> void:
 		_drop_arms()
 		return
 	_t += dt
+	if on and not view.on:   # someone else took the view
+		stop()
 	if on and not GameState.ui_open:
 		_step(dt)
-	var v: Array = VIEWS[job]
+	var v: Array = VIEWS[job].duplicate()
+	if job == "shut":   # your eyes stay by your hand, and go down with it
+		var up := clampf(_hood_at(_shut) / CarParts.HOOD_OPEN, 0.0, 1.0)
+		var lip := _lip(_hood_at(_shut)) * Vector3(0, 1, 1)
+		v[0] = lip + Vector3(0.02, 0.72, lerpf(0.60, -0.10, up))
+		v[1] = lip + Vector3(0.02, -0.50, lerpf(0.05, -0.20, up))
 	var ease_to := 1.0 - exp(-dt * 5.0)
 	_eye = _eye.lerp(at(v[0]), ease_to)
 	_look = _look.lerp(at(v[1]), ease_to)
@@ -480,6 +504,10 @@ func _step(dt: float) -> void:
 	if CloseView.stepped() and _done < 0.0 or car.driving or p == null:
 		stop()
 		return
+	if job == "shut":
+		p.hands.job = ""
+		_shutting(dt)
+		return
 	p.hands.job = SAY[job] if _done < 0.0 else ""
 	_tap += dt
 	since += dt
@@ -489,8 +517,10 @@ func _step(dt: float) -> void:
 			_kick = maxf(_kick, 0.35)
 		if _done == 0.0 and _in == 0.0 and _lid == 0.0 and _grip == 0.0:   # your hands are out, and the lid is back on
 			if todo.is_empty():
-				stop()
 				put_back()
+				job = "shut"
+				_shut = 0.0
+				car.parts.hood.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 				fixed.emit()
 				return
 			todo.pop_front()
@@ -522,6 +552,37 @@ func _step(dt: float) -> void:
 				Sfx.play("stall_crank", _world(CARB), 0.8, 0.9 + 0.08 * catches)
 
 
+## Your hand on the hood's lip, and down she comes.
+func _shutting(dt: float) -> void:
+	var was := _shut
+	_shut += dt
+	var parts: CarParts = car.parts
+	var lands := PULL_AT + PULL_T
+	parts.hood.rotation.x = _hood_at(_shut)
+	if was < lands and _shut >= lands:
+		parts.hood_sound(false)
+		_eye.y -= 0.02
+		if (parts.hood.find_child("HoodSnow*") as Node3D).is_visible_in_tree():
+			_snow.restart()
+	if _shut > lands + 0.5:
+		stop()
+
+
+## Where your hand has the lip (Blender's axes, as the rest) with the hood `a` rad up.
+func _lip(a: float) -> Vector3:
+	var hinge: Vector3 = car.parts.hood.position
+	var p := hinge + Basis(Vector3.RIGHT, a) * (at(LIP) - hinge)
+	return Vector3(p.x, -p.z, p.y)
+
+
+func _hood_at(t: float) -> float:
+	var rest: float = car.parts.hood_rest
+	var s := t - PULL_AT - PULL_T
+	if s >= 0.0:   # one small bounce on the latch
+		return rest + 0.03 * sin(PI * minf(s / 0.15, 1.0))
+	return lerpf(CarParts.HOOD_OPEN, rest, pow(clampf((t - PULL_AT) / PULL_T, 0.0, 1.0), 1.9))
+
+
 # --- your mittens -------------------------------------------------------------------------------------------------
 
 func _drop_arms() -> void:
@@ -543,13 +604,20 @@ func _work_hands(lid: float) -> void:
 		return
 	_arms.glow.light_energy = lerpf(0.28, 0.11, smoothstep(-0.05, 0.2, NightSky.sun_now.y)) * view.seen
 	_arms.glow.global_position = model.global_transform * (_eye.lerp(_look, 0.35) + Vector3(0, 0.10, -0.12))
-	for a in [_pinch, _gas_hand, _fist, _hold]:
+	for a in [_pinch, _gas_hand, _fist, _hold, _palm]:
 		if a:
 			a.visible = false
 	var away := Vector3(0, -0.34, 0.1) * (1.0 - view.seen * smoothstep(0.0, 1.0, _in))
 	var cam := view.global_basis
 	_rod.position = Vector3.ZERO
-	if _in == 0.0:
+	if job == "shut" and on:
+		var t := minf(_shut, PULL_AT + PULL_T * 0.9)   # you let go just before it lands
+		var there := smoothstep(0.25, PULL_AT - 0.05, _shut) * (1.0 - smoothstep(0.0, 0.4, _shut - t))
+		if there > 0.0:
+			var up := sin(maxf(_hood_at(t), 0.0))   # the higher the lip, the more your wrist bends to hook your fingers over it
+			_hand(_palm, _world(_lip(_hood_at(t)) + Vector3(0, 0.085 * minf(up * 2.5, 1.0), 0.065 * (1.0 - up * up) + 0.04 * sin(PI * up))) + cam * Vector3(0.05, -0.8, 0.3) * (1.0 - there), model.global_basis * Vector3(0, 0.8, -0.6),
+					MatchStrike.CLAMP + Vector3(0, 0, -0.030), 1.25, Vector3.DOWN * 1.6 * up)   # only the fingertips past the edge
+	elif _in == 0.0:
 		pass
 	elif job == "lead":
 		_hand(_pinch, _world(_boot_at() + PLUG_OUT * 0.040) + cam * away, cam * Vector3(0.55, 0.75, 0.35), MatchStrike.PINCH)
@@ -570,14 +638,14 @@ func _work_hands(lid: float) -> void:
 		_hand(_hold, _n.AirLid.global_transform * Vector3(-0.070, 0.004, -0.108) + cam * Vector3(-0.08, -0.34, 0.1) * (1.0 - smoothstep(0.0, 1.0, _grip) * view.seen), cam * Vector3(-0.35, 0.9, 0.3), MatchStrike.CLAMP * Vector3(-1, 1, 1))
 
 
-## Mitten `a` with what it holds (`held`, its own space) at `p`, its forearm straight back to your shoulder.
-func _hand(a: Node3D, p: Vector3, back: Vector3, held: Vector3) -> void:
+## Mitten `a` with what it holds (`held`, its own space) at `p`, its forearm straight back to your shoulder (`bend`: the wrist turned that way).
+func _hand(a: Node3D, p: Vector3, back: Vector3, held: Vector3, size := ARM, bend := Vector3.ZERO) -> void:
 	if a == null:
 		return
-	var fore := (_arms._shoulder(a) - p).normalized()
+	var fore := ((_arms._shoulder(a) - p).normalized() + bend).normalized()
 	back = (back - fore * back.dot(fore)).normalized()
 	var turn := Basis(back.cross(fore), back, fore)
-	a.global_transform = Transform3D(turn * Basis.from_scale(Vector3(-ARM if a.name.begins_with("armL") else ARM, ARM, ARM)), p - turn * held * ARM)
+	a.global_transform = Transform3D(turn * Basis.from_scale(Vector3(-size if a.name.begins_with("armL") else size, size, size)), p - turn * held * size)
 	_arms.straight(a)
 
 

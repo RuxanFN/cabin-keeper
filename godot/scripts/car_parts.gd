@@ -635,7 +635,7 @@ func _throw(spd: float) -> void:
 # --- hood -------------------------------------------------------------------------------------------------------
 
 func _hood_label() -> String:
-	if car.driving or GameState.ui_open:
+	if car.driving or GameState.ui_open or car.trip and car.trip.fix.on:
 		return ""
 	var t: String = car.trip.hood_label() if car.trip else ""
 	if t != "":
@@ -664,17 +664,22 @@ func set_hood(open: bool, instant := false) -> void:
 	var tw := create_tween()
 	tw.tween_property(hood, "rotation:x", HOOD_OPEN if open else hood_rest, HOOD_TIME * (1.0 if open else 0.6)) \
 		.set_trans(Tween.TRANS_SINE if open else Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT if open else Tween.EASE_IN)
-	var snd := AudioStreamPlayer3D.new()   # the recorded latch and lift, or the slam as she lands
+	if open:
+		hood_sound(true)
+	else:
+		tw.tween_callback(hood_sound.bind(false))
+
+
+## The recorded latch and lift, or the slam as she lands.
+func hood_sound(open: bool) -> void:
+	var snd := AudioStreamPlayer3D.new()
 	snd.stream = load("res://assets/sfx/car/" + ("hood_open.wav" if open else "hood_close.wav"))
 	snd.bus = "SFX"
 	snd.unit_size = 6.0
 	snd.volume_db = -3.0 if open else -1.0
 	snd.finished.connect(snd.queue_free)
 	hood.add_child(snd)
-	if open:
-		snd.play()
-	else:
-		tw.tween_callback(snd.play)
+	snd.play()
 
 
 ## The engine is all in the shade of a shut hood: its own shadows are only drawn while you can see them.

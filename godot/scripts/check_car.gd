@@ -228,8 +228,17 @@ func _under_hood(trip: CarTrip, parts: CarParts) -> String:
 					fix.press()
 		if t_job > 15.0:
 			return "the job '%s' was never done" % fix.job
-	if trip.stalled or asked != ["lead", "clamp", "ice", "start"]:
+	if trip.stalled or asked != ["lead", "clamp", "ice", "start", "shut"]:
 		return "the work ended with %s done, stalled %s" % [asked, trip.stalled]
+	var steps := 0   # the hood comes down in your hand: it once dropped shut behind your back
+	t = 0.0
+	while fix.on and t < 8.0:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+		if parts.hood.rotation.x > 0.1 and parts.hood.rotation.x < CarParts.HOOD_OPEN - 0.05 and fix._palm.visible:
+			steps += 1
+	if fix.on or parts.hood_open or absf(parts.hood.rotation.x - parts.hood_rest) > 0.01 or steps < 4:
+		return "the hood was not shut by hand (%d frames of it, %.2f rad, still at it %s)" % [steps, parts.hood.rotation.x, fix.on]
 	for n in ["Wrench", "LeadBoot", "Ice0"]:
 		if fix._n[n].visible:
 			return "%s was left in the engine" % n

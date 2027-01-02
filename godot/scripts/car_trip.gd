@@ -190,10 +190,12 @@ func hood_label() -> String:
 
 ## E on the hood while she's stalled: up it goes and the fix begins (true: CarParts does nothing else).
 func hood_use() -> bool:
+	if fix.on:
+		return true
 	if not stalled:
 		return false
 	var p: Node3D = get_tree().get_first_node_in_group("player")
-	if p and not fix.on:
+	if p:
 		car.parts.set_hood(true)
 		fix.start(p)
 	return true
@@ -203,7 +205,8 @@ func _stall_over() -> void:
 	stalled = false
 	Wake.finish("engine")
 	car._engine_on = 0.01   # the engine bed starts with it
-	car.parts.set_hood(false)
+	if not fix.on:   # CarFix shuts it by hand
+		car.parts.set_hood(false)
 	_note("She's running. Hop in.")
 	_refresh()
 

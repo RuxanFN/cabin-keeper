@@ -245,7 +245,7 @@ later. Guest cars are solid (`AnimatableBody3D`), so your wagon bumps into them.
   shown only while the car is within 40 m of the inn). `car_trip.gd`: H horn (`RoadWildlife.scare`), rattles, a door that freezes
   once a night, R radio (`Sfx.radio`), a flat (hold E at the wheel) and a stall, put right by hand on the real engine (`car_fix.gd`,
   `CarFix`): the view leans in, two jobs of three (push a sparking lead onto its plug, pull the battery clamp tight with the wrench, crack the ice out of the
-  carburettor), then rev her as she coughs, three times. No way to fail; walking off keeps what is done. The wrench and the throttle are held in the kitchen knife's fist (`_grasp`). Pictures: `-- --inn --car-shots <dir> --fix`; every tenth of a second of it: `--fix-film` (add `--hour 22.5` for night). Never in check
+  carburettor), then rev her as she coughs, three times. Then your hand brings the hood down (`_shutting`). No way to fail; walking off keeps what is done. The wrench and the throttle are held in the kitchen knife's fist (`_grasp`). Pictures: `-- --inn --car-shots <dir> --fix`; every tenth of a second of it: `--fix-film` (add `--hour 22.5` for night, `--last` for only the revs and the hood). Never in check
   or screenshot runs, `-- --car-trouble flat|stall|door` forces one. `check_car.gd` tests them all after the drive.
 - Car polish: a tailpipe under the rear right (`Exhaust` marker) breathes `ChimneySmoke.make_puffs` puffs while the engine
   runs (lit by the scene, reddened by the tail lights). The tyres press grooves into the
