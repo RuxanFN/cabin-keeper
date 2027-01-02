@@ -108,7 +108,6 @@ const FOLEY := {
 	"strut": 1,
 	"powder_slide": 1,
 	"door_rush": 1,
-	"pine_groan": 1,
 	"window_air": 1,
 	"snow_taps": 1,
 	"window_rattle": 1,
@@ -818,7 +817,6 @@ func _details(dt: float, out: bool, storm: float, fire: float, eye: Vector3, inn
 	var choices := []
 	var hour := NightClock.sky_hour()
 	if out:
-		choices.append("pine_groan")
 		if hour >= 20.0 and hour < 29.0:
 			choices.append("far_dog")
 		if storm < 0.55:

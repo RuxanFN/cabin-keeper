@@ -16,7 +16,7 @@ var props_at := {}              ## kind -> [Transform3D] from the model's PropAt
 
 const SIGNS := preload("res://assets/models/road_signs.glb")   ## build_road_signs.py: each place's own board, the STOP and junction signs
 const ROADSIDE := preload("res://assets/models/roadside.glb")    ## build_roadside.py: snowman, shrine, bench, cabins
-const PROPS := preload("res://assets/models/props.gltf")         ## the 1.0 yard props: the hare, the boulders
+const PROPS := preload("res://assets/models/props.gltf")         ## the 1.0 yard props: the boulders
 const POND := preload("res://assets/models/pond.gltf")           ## the 1.0 pond pieces: shore reeds and stones
 const RIVER_SNOW := preload("res://assets/models/river_snow.glb")   ## tools/bake_river_snow.py: the snow along the rivers
 const ROCK_TEX := preload("res://assets/models/mountain_rock.png")
@@ -33,16 +33,10 @@ const SOLID := preload("res://scripts/static_collision.gd")
 ## everything near (falling snow, the car's glass), so a cloud cap is never cut by the range behind it nor drawn over the windscreen.
 const VISTA_PRIORITY := -2
 const VALLEY := Vector3(80, -19, 166)   ## the frozen lake's centre (build_road.py BASIN, FLOOR), for the shots
-const HARE_RUN := 13.0          ## the hare hops this far across the road when the car comes...
-const HARE_NEAR := 38.0         ## ...this close
-var wildlife: RoadWildlife
 var traffic: RoadTraffic       ## oncoming cars (road_traffic.gd)
-var scatter: RoadScatter       ## the day's rules and ground probe, for the wildlife too
+var scatter: RoadScatter       ## the day's rules and ground probe
 var _prepared := false
 var fed_later := false   ## world.gd adds this zone's children back a few a frame (all at once was a 370 ms frame), then calls finish_zone
-var _hare: Node3D
-var _hare_from: Transform3D
-var _hare_t := -1.0             ## < 0 waiting, 0..1 hopping across, > 1 sat on the far side
 var _flames: Array[OmniLight3D] = []
 var _lamps: Array[OmniLight3D] = []   ## the lanterns on their posts: out by day, when they burned a white patch into the snow
 var _probe: ReflectionProbe
@@ -141,7 +135,7 @@ func prepare_zone() -> void:
 		if kind.begins_with("wrock"):   # the wild rivers' rocks: one MultiMesh a kind
 			_wild_rocks(far, clay, kind)
 			continue
-		if kind in ["brokencar", "vfirepit", "vclerk"] or kind.begins_with("fv") or kind.begins_with("tw"):   # a spot, not a prop: road_life.gd puts the stranded wagon and the people there; the fishing village and the way into town build their own
+		if kind in ["hare", "brokencar", "vfirepit", "vclerk"] or kind.begins_with("fv") or kind.begins_with("tw"):   # a spot, not a prop: the hare that ran across is gone (Kevin, 2027-01-02); road_life.gd puts the stranded wagon and the people there; the fishing village and the way into town build their own
 			continue
 		for xf in props_at[kind]:
 			if (kind.begins_with("outcrop") or kind.begins_with("cover")) and (SledRun.on_run(xf.origin.x, xf.origin.z) or SkiLine.on_hill(xf.origin.x, xf.origin.z, 1.0)):
@@ -161,7 +155,7 @@ func prepare_zone() -> void:
 				p = maples.find_child("MapleLitter_" + kind.trim_prefix("vlitter"), false, false).duplicate()
 			elif kind == "lamp":
 				p = LAMP.instantiate()
-			elif kind == "hare" or kind.begins_with("boulder"):
+			elif kind.begins_with("boulder"):
 				p = yard.find_child("Prop_" + kind, false, false).duplicate()
 			elif kind.begins_with("cover"):
 				p = yard.find_child("Prop_" + kind.trim_prefix("cover"), false, false).duplicate()
@@ -175,7 +169,7 @@ func prepare_zone() -> void:
 			if kind.begins_with("cover") or kind.begins_with("pond"):
 				p.set_meta("tuft", kind + (" down" if down else ""))   # down in the valley it wears the vista's shader
 			# only what the car can reach gets a collider: grass, reeds and far rocks are looks only
-			var looks: bool = down or kind == "hare" or kind.begins_with("cover") or kind.begins_with("pond") 				or (kind.begins_with("outcrop") and _dist_to_path(xf.origin) > 14.0)
+			var looks: bool = down or kind.begins_with("cover") or kind.begins_with("pond") 				or (kind.begins_with("outcrop") and _dist_to_path(xf.origin) > 14.0)
 			(far if looks else solid).add_child(p)
 			if down:
 				_vista(p, 0.3, 2.5)   # hazier than the lake, but the windows glow through
@@ -198,9 +192,6 @@ func prepare_zone() -> void:
 					mi.set_meta("solid_box", true)
 			if kind == "tower":   # it walks on its own plain collider (build_roadside.py TowerCol), never seen
 				p.find_child("TowerCol", true, false).visible = false
-			if kind == "hare":
-				_hare = p
-				_hare_from = xf
 	side.free()
 	yard.free()
 	pond.free()
@@ -1024,7 +1015,6 @@ func _process(_dt: float) -> void:
 	for l in _lamps:
 		l.light_energy = dark
 		l.visible = dark > 0.01
-	_hop_hare()
 
 
 ## The lake's reflection follows the sky: once the hour has moved a quarter on (dusk, the moon rising, the windows lighting), the
@@ -1039,31 +1029,6 @@ func _refresh_probe() -> void:
 	if absf(h - _probe_hour) > 0.25:
 		_probe_hour = h
 		_probe.update_mode = ReflectionProbe.UPDATE_ONCE   # set again it renders again, a side a frame: all six at once, the valley six times over, was a stutter
-
-
-## The snowshoe hare (1.0's Prop_hare) waits by the road and hops across in front of the car, then sits up on the far side; it is back in its
-## spot by the time anyone comes again.
-func _hop_hare() -> void:
-	var cam := get_tree().get_first_node_in_group("chase_cam") as Node3D   # the car coming, not the keeper on foot
-	if _hare == null or cam == null:
-		return
-	var d := cam.global_position.distance_to(_hare_from.origin)
-	if _hare_t < 0.0:
-		if d < HARE_NEAR:
-			_hare_t = 0.0
-		return
-	if _hare_t > 1.0:
-		if d > 90.0:
-			_hare_t = -1.0
-			_hare.transform = _hare_from
-		return
-	_hare_t = minf(_hare_t + get_process_delta_time() / 2.4, 1.01)
-	var hops := 9.0
-	var f := _hare_t * hops
-	var along := (floorf(f) + smoothstep(0.0, 1.0, fmod(f, 1.0))) / hops   # each hop is a quick bound, then a pause
-	var xf := _hare_from
-	xf.origin += _hare_from.basis.z.normalized() * HARE_RUN * minf(along, 1.0) + Vector3.UP * absf(sin(f * PI)) * 0.22
-	_hare.transform = xf
 
 
 func tangent(s: float) -> Vector3:
@@ -1152,10 +1117,6 @@ func _scatter_scenery() -> void:
 			continue
 		_multi(look, props, kind, clutter[kind], false)
 	props.free()
-	wildlife = RoadWildlife.new()
-	wildlife.name = "Wildlife"
-	add_child(wildlife)
-	wildlife.setup(self)
 	traffic = RoadTraffic.new()
 	traffic.name = "Traffic"
 	add_child(traffic)
@@ -1214,7 +1175,6 @@ func shot_list() -> Array:
 	var snow: Transform3D = props_at["snowman"][0]
 	var shrine: Transform3D = props_at["shrine"][0]
 	var cabin: Transform3D = props_at["twfarm"][0]
-	var hare: Transform3D = props_at["hare"][0]
 	var lamp: Transform3D = props_at["lamp"][0]
 	var rock: Transform3D = props_at["outcropA"][0]
 	for xf in props_at["outcropA"] + props_at["outcropB"]:   # the one nearest the road
@@ -1432,7 +1392,6 @@ func shot_list() -> Array:
 		["b3_bridge.png", br + bt.cross(up) * 11.0 - up * 0.6 - bt * 2.0, br - up * 0.6, 3.5],
 		["b3_deck.png", path[126] + up * 1.7 + bt.cross(up) * 1.5, path[133] + up * 0.6, 4.0],
 		["b3_shrine.png", shrine.origin + shrine.basis.z * 2.2 + up * 1.7, shrine.origin + up * 1.45, 4.5],
-		["b3_hare.png", hare.origin + hare.basis.z * 1.3 + hare.basis.x * 0.6 + up * 0.5, hare.origin + up * 0.2, 4.7],
 		["b3_creek.png", br + bt.cross(up) * 4.0 + bt * 9.0 + up * 1.2, br + bt.cross(up) * 9.0 - up * 1.5, 4.8],
 		["b5_lamp.png", lamp.origin - lamp.basis.z * 7.0 + lamp.basis.x * 7.0 + up * 2.0, lamp.origin - lamp.basis.z * 1.5 + up * 4.2, 4.9],   # the whole streetlight from across the road
 		["mtn_close.png", Vector3(90, 40, 400) + Vector3(sin(deg_to_rad(80.0)), 0, cos(deg_to_rad(80.0))) * 290.0, Vector3(90, 55, 400) + Vector3(sin(deg_to_rad(80.0)), 0, cos(deg_to_rad(80.0))) * 440.0, 4.95],
@@ -1447,10 +1406,9 @@ func shot_list() -> Array:
 		["p_rail.png", path[190] + up * 1.4 + path_r(190) * 0.5, path[197] - path_r(197) * 3.5 + up * 0.6, 6.8],
 		["p_poles.png", path[48] + up * 1.8 - path_r(48) * 2.0, path[62] + path_r(62) * 8.0 + up * 4.0, 6.9],
 		["p_bank.png", path[110] + up * 1.2 + path_r(110) * 1.2, path[114] - path_r(114) * 3.2 + up * 0.4, 7.0],
-		] + _wildlife_shots() + _traffic_shots() + _clutter_shots() + $People.shots() + [
+		] + _traffic_shots() + _clutter_shots() + $People.shots() + [
 		["chase_woods.png", null, null, 10.0],
 		["chase_lookout.png", null, null, 17.0],
-		["chase_hare.png", null, null, 21.8],
 		["chase_bridge.png", null, null, 28.0],
 		["chase_ridge.png", null, null, 40.0],
 		["chase_cabins.png", null, null, 50.0],
@@ -1521,17 +1479,6 @@ func _stage_boat(at: Vector3, yaw: float, body: bool) -> void:
 func _close(kind: String, d: float, h: float, t: float) -> Array:
 	var xf: Transform3D = props_at[kind][0]
 	return ["v_%s.png" % kind.trim_prefix("v"), xf.origin + xf.basis.z.normalized() * d + xf.basis.x.normalized() * d * 0.35 + Vector3.UP * h, xf.origin + Vector3.UP * h * 0.4, t]
-
-
-## Close-ups of the first animals the day's seed sends across, staged mid-road (a shot's fifth entry runs before it is taken).
-func _wildlife_shots() -> Array:
-	var out := []
-	for i in mini(3, wildlife.events.size()):
-		var e: Dictionary = wildlife.events[i]
-		var cam: Vector3 = wildlife._at(e.s - 6.0, -e.side * 0.8) + Vector3.UP * 1.1
-		var look: Vector3 = wildlife._at(e.s, 1.2 * e.side) + Vector3.UP * (1.2 if e.kind == "moose" else 0.5)
-		out.append(["w%d_%s.png" % [i, e.kind], cam, look, 6.7 + i * 0.1, func(): wildlife.stage(i, cam)])
-	return out
 
 
 ## An oncoming car staged in its lane on a straight: from the keeper's lane ahead of it, and low beside its wheels (floating or sunk).

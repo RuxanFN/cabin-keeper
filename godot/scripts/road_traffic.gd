@@ -9,8 +9,6 @@ extends Node3D
 
 const CAR := preload("res://scenes/car.tscn")
 const CarModel := preload("res://scripts/npc_car_model.gd")
-const ROADSIDE := preload("res://assets/models/roadside.glb")   ## the plow's blade and beacon (build_roadside.py)
-const PLOW_HALF := 1.2        ## half the plow blade's width (wider than the wagon)
 const PAINTS := [Color("9B3A2E"), Color("2F5E4E"), Color("3B4F72"), Color("C9A24A"), Color("6E4A6A"), Color("D8D2C4"), Color("4A4E55")]
 const LANE := -1.6           ## its lane's middle, right of the keeper's direction of travel positive (it drives the other way)
 const HUG := -2.15           ## ...pulled over to the edge as the keeper comes
@@ -49,9 +47,6 @@ func setup(road_: Node3D) -> void:
 		var at := (end - SPAWN_AHEAD - 20.0) * (k + rng.randf_range(0.1, 0.8)) / n
 		cars.append({"at": at, "s": 0.0, "v": SPEED, "lat": LANE, "node": null, "wheels": [], "lights": [], "fade": 0.0, "roll": 0.0, "steer": CarSteer.new(),
 			"greeted": false, "wait": 0.0, "tooted": false, "state": "due", "paint": PAINTS[rng.randi() % PAINTS.size()], "who": CarRider.made_up(rng)})   # loaded now: it would hitch the drive
-		if k == 0 and ("--check" in OS.get_cmdline_user_args() or rng.randf() < 0.6):   # most days the first one down is the plow
-			cars[-1]["plow"] = true
-			cars[-1]["paint"] = Color("D9822B")
 	print_verbose("traffic: ", cars.map(func(c): return "%d" % c.at))
 
 
@@ -59,8 +54,6 @@ func _spawn(c: Dictionary) -> void:
 	var n := CAR.instantiate()
 	n.set_script(null)   # this road drives it, not car.gd's street curve
 	n.name = "Oncoming"
-	if c.get("plow", false):
-		n.get_node("Model").kind = "pickup"   # the blade and the beacon fit it
 	add_child(n)
 	CarRider.seat(c.who.instantiate(), n.get_node("Model"))
 	var look := CarModel.paint(n, c.paint)
@@ -68,10 +61,8 @@ func _spawn(c: Dictionary) -> void:
 		mi.transparency = 1.0
 	c.look = look
 	c.node = n
-	c.engine = TrafficMotor.new("plow" if c.get("plow", false) else n.get_node("Model").kind)
+	c.engine = TrafficMotor.new(n.get_node("Model").kind)
 	n.add_child(c.engine)
-	if c.get("plow", false):
-		_fit_plow(n, c)
 	c.wheels = ["WheelFL", "WheelFR", "WheelBL", "WheelBR"].map(func(w): return n.get_node("Model").find_child(w))
 	c.lights = [n.get_node("HeadlightL"), n.get_node("HeadlightR")]
 	c.s = minf(_car_s + SPAWN_AHEAD, road.path_s[-1] - 8.0)
@@ -108,10 +99,6 @@ func _process(dt: float) -> void:
 		if not c.engine.playing:
 			c.engine.play()
 		_lights(c, ds, dark, dt)
-		if c.has("beacon"):   # the plow's amber beacon, turning
-			(c.beacon as OmniLight3D).light_energy = lerpf(0.4, 3.0, NightSky.lamp_dark()) * maxf(0.0, sin(Time.get_ticks_msec() / 1000.0 * 8.0))   # at noon it painted the driver's sleeve olive
-			(c.spray as GPUParticles3D).emitting = c.v > 2.0
-			(c.plume as GPUParticles3D).emitting = c.v > 2.0
 
 
 ## Speed and lane: slow for bends, pull to the edge as the keeper nears, stop for anything left in its way.
@@ -121,19 +108,19 @@ func _drive(c: Dictionary, ds: float, keeper: Node3D, dt: float) -> void:
 	var near := ds > -6.0 and ds < 70.0
 	c.lat = move_toward(c.lat, HUG if near else LANE, 0.6 * dt)
 	var block := INF   # metres along the road to the nearest thing in its lane ahead of it
-	var lane_l: float = c.lat + c.get("half", HALF_W) + GAP   # its lane's inner side (toward the road's middle)
+	var lane_l: float = c.lat + HALF_W + GAP   # its lane's inner side (toward the road's middle)
 	if keeper:
 		var lat_k := _lateral(keeper.global_position, _car_s)
 		var side := lat_k - KEEPER_HALF   # the keeper's car's side toward it
 		if ds > 0.0:
-			closest = minf(closest, side - (c.lat + c.get("half", HALF_W))) if ds < 6.0 else closest
+			closest = minf(closest, side - (c.lat + HALF_W)) if ds < 6.0 else closest
 			if side < lane_l:
 				block = ds
 	for p in get_tree().get_nodes_in_group("player"):
 		if (p as Node3D).is_visible_in_tree() and not (keeper and keeper.get("driving")):
 			var ps: float = road.progress(p.global_position) * road.path_s[-1]
 			var lat_p := _lateral(p.global_position, ps)
-			if absf(lat_p - c.lat) < c.get("half", HALF_W) + 0.8 and c.s - ps > 0.0:
+			if absf(lat_p - c.lat) < HALF_W + 0.8 and c.s - ps > 0.0:
 				block = minf(block, c.s - ps)
 	if block < STOP_SHORT + 14.0:
 		want = minf(want, maxf(0.0, (block - STOP_SHORT) * 0.6))
@@ -241,47 +228,3 @@ func stage(s: float) -> void:
 	_place(c, FADE)
 	for l in c.lights:
 		l.visible = CarParts.want_lights()
-
-
-## The snowplow (Kevin 2026-12-13, life on the drive): the pickup painted plow orange with build_roadside.py's blade on its nose and
-## the beacon bar on its roof, an amber light turning, and snow curling off the blade's trailing end while it moves.
-func _fit_plow(n: Node3D, c: Dictionary) -> void:
-	var box := AABB()
-	var first := true
-	for mi in n.find_children("*", "MeshInstance3D", true, false):
-		var b: AABB = (n.global_transform.affine_inverse() * (mi as MeshInstance3D).global_transform) * (mi as MeshInstance3D).get_aabb()
-		box = b if first else box.merge(b)
-		first = false
-	var src := ROADSIDE.instantiate()
-	var blade: Node3D = src.get_node("Road_plowblade").duplicate()
-	var bar: Node3D = src.get_node("Road_beacon").duplicate()
-	src.free()
-	n.add_child(blade)
-	blade.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(0, box.position.y, box.position.z - 0.35))   # its front faces the wagon's (-Z)
-	n.add_child(bar)
-	bar.position = Vector3(0, 1.67, 0.28)   # on the pickup's roof
-	var l := OmniLight3D.new()
-	l.light_color = Color("FFA020")
-	l.omni_range = 9.0
-	l.position = bar.position + Vector3(0, 0.25, 0)
-	n.add_child(l)
-	var p := Fx.crumbs(90, 1.1, 0.03, Fx.snow_crumb())
-	var pw := Fx.powder(40, 1.8, 0.8, 0.5)   # the plume the clods fly in
-	for e: GPUParticles3D in [p, pw]:
-		var pm := e.process_material as ParticleProcessMaterial
-		pm.direction = Vector3(-1, 0.8, 0.2)
-		pm.spread = 25.0
-		pm.initial_velocity_min = 2.5
-		pm.initial_velocity_max = 4.5
-		pm.gravity = Vector3(0, -6.0 if e == p else -1.2, 0)
-		e.one_shot = false
-		e.explosiveness = 0.0
-		e.position = Vector3(-PLOW_HALF, box.position.y + 0.4, box.position.z - 0.1)
-		n.add_child(e)
-	(pw.process_material as ParticleProcessMaterial).damping_min = 0.8
-	(pw.process_material as ParticleProcessMaterial).damping_max = 1.6
-	c["plume"] = pw
-	c["beacon"] = l
-	c["spray"] = p
-	c["half"] = PLOW_HALF
-	c["blade"] = blade

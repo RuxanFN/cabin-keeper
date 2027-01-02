@@ -1,10 +1,9 @@
 class_name DriveSeed
-## One seed per in-game day for the drive (inn to town): which animals cross where, where the clutter and the trees go, and the day's
+## One seed per in-game day for the drive (inn to town): where the clutter and the trees go, and the day's
 ## weather (snow depth, falling snow, how fresh the tyre tracks are, how thick the drifts). Same day, same road; the next day differs.
 ## `-- --seed N` pins it for shots and checks.
 
 static var _override := -2   ## -2: not read yet, -1: none, else the seed from the command line
-static var last_kind := ""   ## the animal that crossed last, so a drive never starts with the same one twice
 
 
 static func day() -> int:
@@ -16,7 +15,7 @@ static func day() -> int:
 	return int(GameState.g.get("night", 1))
 
 
-## A stream of random numbers for one purpose ("trees", "clutter", "wildlife"...) on this day.
+## A stream of random numbers for one purpose ("trees", "clutter", "traffic"...) on this day.
 static func rng(salt: String, day_ := -1) -> RandomNumberGenerator:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash("%d/%s" % [day() if day_ < 0 else day_, salt])

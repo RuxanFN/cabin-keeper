@@ -1,5 +1,5 @@
 """
-Wildlife for the Godot 2.0 drive (godot/scripts/road_wildlife.gd): a deer, a fox and a moose to go with 1.0's reindeer and hare.
+Wildlife for the Godot 2.0 drive (its script is gone: no animals cross the road any more): a deer, a fox and a moose to go with 1.0's reindeer and hare.
 
   blender.exe -b --factory-startup --python build_road_animals.py -- <out_dir> [--preview <preview_dir>] [--only Animal_fox]
 
