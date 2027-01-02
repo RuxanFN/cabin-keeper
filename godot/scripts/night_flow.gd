@@ -16,8 +16,16 @@ const BED_AT := Vector3(3.35, 0.5, 0.55)
 const DRIFT_AT := Vector3(2.0, 0.0, 3.45)
 const START_AT := Vector3(0.6, 0.0, 1.3)               ## where the keeper wakes each night
 const CINE_YARD := Vector3(2.6, 1.6, 11.2)
-const CINE_PORCH := Vector3(-0.85, 1.15, 4.25)
-const H_END := 29.0                                    ## the hour the time-lapse ends on (5 AM: the next day starts there)
+const CINE_AT := Vector3(-2.3, 2.2, 17.9)              ## the night going by, in one take from just outside the fence: the stars over the peak ...
+const CINE_SKY := Vector3(0.0, 11.5, 0.0)
+const CINE_DAWN := Vector3(-1.9, 2.4, 17.0)            ## ... down to the whole cabin between the pines as the day breaks
+const CINE_FRONT := Vector3(0.3, 4.5, 0.0)
+const CINE_FOV := 46.0
+const CINE_NIGHT := 7.0                                ## s it takes from the bed
+const CINE_SHORT := 4.0                                ## s when the night ran out by itself: only its end is left
+const CINE_REST := 0.7                                 ## s on the cabin before the ledger
+const BED_FROM := 3.0                                  ## s into BedClimb's moves: you are sitting on the edge already
+const H_END := 29.1                                    ## the hour the time-lapse ends on (just past 5 AM, the sky at its pinkest: the next day starts there)
 const FADE_RATE := 1.7
 const DAY_LAPSE := 4.0                                 ## seconds the sky takes from the morning to the next afternoon
 
@@ -36,6 +44,9 @@ var _flip := 0.0
 var _drift: MeshInstance3D
 var _fade: ColorRect
 var _cam: Camera3D
+var rise: BedClimb                   ## getting up again, while it plays
+var _skip: Label
+var _skip_t := 0.0
 var _bulbs: Array = []               ## [material, emission energy] of the string lights, for the power cut
 var _fade_to := 0.0
 var _force := -1.0
@@ -54,6 +65,10 @@ func _ready() -> void:
 	layer.layer = 50
 	_fade = Veil.new(Color(0.03, 0.03, 0.06, 0.0))
 	layer.add_child(_fade)
+	_skip = PixelUi.label("Esc to skip", "PxSubName")
+	_skip.modulate.a = 0.0
+	_skip.position = Vector2(10, 8) * PixelUi.px()
+	layer.add_child(_skip)
 	add_child(layer)
 	morning = MorningScreen.new()
 	morning.next_night.connect(next_night)
@@ -81,6 +96,8 @@ func _ready() -> void:
 		end_night.call_deferred(false)     # the night ran out while we were on the road
 	_find_bulbs.call_deferred()
 	var args := OS.get_cmdline_user_args()
+	if "--dawn-shots" in args:
+		_dawn_shots.call_deferred(args[args.find("--dawn-shots") + 1])
 	if "--night-shots" in args:
 		_shots.call_deferred(args[args.find("--night-shots") + 1])
 
@@ -96,6 +113,8 @@ func _exit_tree() -> void:
 		GameState.dawn.disconnect(_on_dawn)
 	NightClock.hold = -1.0
 	NightSky.cloud_hold = -1.0
+	Film.cine = false
+	Sfx.calm = 0.0
 	if is_instance_valid(_sign):   # it hangs on the door, not on this: left behind, its prompt would call what is gone
 		_sign.queue_free()
 
@@ -180,6 +199,10 @@ func _process(dt: float) -> void:
 		guests = get_parent().get_node_or_null("Guests") as Guests
 	_fade.color.a = move_toward(_fade.color.a, _fade_to, dt * FADE_RATE)
 	_update_sign(dt)
+	_skip_t = maxf(0.0, _skip_t - dt)
+	_skip.modulate.a = clampf(_skip_t * 2.0, 0.0, 1.0)
+	if rise:
+		_rise_update(dt)
 	if cine:
 		_cine_update(dt)
 	elif _open_lapse:
@@ -395,6 +418,7 @@ func _start_open_lapse() -> void:
 	_day_lapse = {}
 	_open_lapse = {"t": 0.0, "h0": NightClock.sky_hour(), "cut": false}
 	GameState.ui_open = true   # the keeper stands still and the clock waits; the sky follows NightClock.hold
+	Film.cine = true
 	_fade_to = 1.0
 
 
@@ -408,6 +432,7 @@ func _open_lapse_update(dt: float) -> void:
 	if not o.cut:   # in the yard, looking back at the cabin and the sign
 		o.cut = true
 		_cam = Camera3D.new()
+		_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # moved every frame, as the arms are
 		_cam.fov = float(GameState.settings.get("fov", 68.0))
 		add_child(_cam)
 		_cam.make_current()
@@ -605,6 +630,7 @@ func end_night(to_bed: bool) -> void:
 	n.over = true
 	n.convoOn = true
 	n.ending = true
+	Film.cine = true
 	GameState.ui_open = true
 	if skip_cine:
 		_morning()
@@ -618,6 +644,7 @@ func end_night(to_bed: bool) -> void:
 	if player and player.seated:
 		player.stand(player.global_position)
 	_cam = Camera3D.new()
+	_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # moved every frame, as the arms are
 	_cam.fov = float(GameState.settings.get("fov", 68.0))
 	add_child(_cam)
 	_cam.global_transform = player.cam.global_transform if player else Transform3D.IDENTITY
@@ -629,9 +656,10 @@ func end_night(to_bed: bool) -> void:
 	if to_bed:
 		get_tree().call_group("cat", "make_room")
 		bed = BedClimb.new()
-		bed.start(_bed_node(), player, _cam.global_transform)
-	else:
-		_fade_to = 1.0
+		var b := _bed_node()
+		bed.start(b, player, b.global_transform * Keyed.pose(BedClimb.AT[0][1], BedClimb.LOOK[0][1]))
+		bed.t = BED_FROM
+	_fade_to = 1.0
 
 
 func _hands_visible(on: bool) -> void:
@@ -648,7 +676,12 @@ func end_cine() -> void:
 		_cam = null
 		if player:
 			player.cam.make_current()
+	if rise:
+		rise.stop()
+		rise = null
 	cine = {}
+	Film.cine = false
+	Sfx.calm = 0.0
 	_fade_to = 0.0
 	_fade.color.a = 0.0
 	NightClock.hold = -1.0
@@ -674,73 +707,125 @@ func _look(target: Vector3) -> void:
 	_cam.look_at(inn.to_global(target), Vector3.UP)
 
 
-## 1.0 updateCine(): into bed (BedClimb) or a fade where you stand, the night goes by from the yard (the camera tilts over the roof,
-## the stars wheel, the moon sets, the snow eases, the fire burns down), then dawn from the porch rocker.
+## The picture fades, you swing your legs into bed and your eyes close (BedClimb; without the bed it only fades), and the night goes by in one
+## take: the stars wheel over the peak, the camera comes down to the cabin and the day breaks behind it. It stays there under the ledger.
 func _cine_update(dt: float) -> void:
 	var c := cine
-	if bed and c.cut < 1:
+	if c.cut < 1 and _fade.color.a < 1.0 and not c.get("lying", false):
+		return
+	if bed:
+		c.lying = true
+		_fade_to = 0.0
 		if not bed.step(dt, _cam):
 			return
 		_bed_done()   # your eyes are shut: the dark stays while the bed is put back
 		_fade.color.a = 1.0
-		_fade_to = 1.0
-		c.t = 2.2
-		return
-	c.t += dt
-	var t: float = c.t
-	var tl0 := 2.6
-	var tl1: float = tl0 + (11.0 if c.bed else 4.0)
-	var tp := tl1 + 0.9
-	var n := GameState.n
-	if t < 2.2:
-		return
-	if t < tl1:   # the night from the yard
-		if c.cut < 1:
-			c.cut = 1
-			_fade_to = 0.0
-		var k := clampf((t - tl0) / (tl1 - tl0), 0.0, 1.0)
-		var hk := _ease(k)
-		NightClock.hold = lerpf(c.h0, maxf(c.h0, H_END - 0.35), hk)
-		NightSky.cloud_hold = lerpf(c.cl0, minf(c.cl0, 0.12), _ease(minf(1.0, k * 1.6)))   # the snow eases off towards morning
-		n.fire = lerpf(c.fire0, minf(c.fire0, 6.0), k)   # the windows go from firelight to embers
-		_cam.global_position = inn.to_global(CINE_YARD + Vector3(-k * 0.8, k * 0.5, -k * 1.2))
-		var up := _ease(clampf(k / 0.3, 0.0, 1.0))
-		var down := _ease(clampf((k - 0.68) / 0.32, 0.0, 1.0))
-		var look := Vector3(0.4, 2.2, 0.0).lerp(Vector3(-1.5 + k * 3.0, 60.0, -14.0), up)   # over the roof and up into the sky ...
-		look = look.lerp(Vector3(-40.0, 6.0, -4.0), down)                                     # ... then down to where the sun comes up
-		_look(look)
-		return
-	if t < tp:
-		if c.cut < 2:
-			c.cut = 2
-			_fade_to = 1.0
-			morning.prepare(guests.guests)
-		NightClock.hold = lerpf(maxf(c.h0, H_END - 0.35), maxf(c.h0, H_END), (t - tl1) / (tp - tl1))
-		return
-	if c.cut < 3:   # dawn on the porch: the rocker, the yard going gold
-		c.cut = 3
-		Sfx.play("dawn_birds", null, 0.23, 1.0, "Ambience")
-		if c.bed:
-			Sfx.play("quilt", null, 0.2, 1.13)
+	if c.cut < 1:
+		c.cut = 1
+		c.t = 0.0
+		_cam.fov = CINE_FOV
 		_fade_to = 0.0
-		if player and player.hands:
-			player.hands.let_rest()   # you wake with empty hands, whatever you went to bed with
-		_hands_visible(true)
-	NightClock.hold = maxf(c.h0, minf(H_END + (t - tp) * 0.02, H_END + 0.4))
-	NightSky.cloud_hold = minf(c.cl0, 0.12)
-	var k := _ease(minf(1.0, (t - tp) / 6.0))
-	var rk := sin((t - tp) * 1.3) * 0.05   # a slow rock in the chair
-	_cam.global_position = inn.to_global(CINE_PORCH + Vector3(0, -absf(rk) * 0.3, rk * 0.5))
-	_look(Vector3(-3.6 + k * 1.2, 1.5 + k * 0.3 + rk * 2.0, 14.0))   # past the porch post, out over the yard
-	if not c.get("morning", false) and t > tp + 2.2:
+		morning.prepare(guests.guests)   # in the dark between the shots
+	c.t += dt
+	var k := clampf(c.t / (CINE_NIGHT if c.bed else CINE_SHORT), 0.0, 1.0)
+	var on := 1.0 - (1.0 - k) * (1.0 - k)   # the night flies, the dawn takes its time
+	NightClock.hold = maxf(c.h0, lerpf(c.h0, H_END, on))
+	NightSky.cloud_hold = lerpf(c.cl0, minf(c.cl0, 0.12), on)   # the snow eases off towards morning
+	GameState.n.fire = lerpf(c.fire0, minf(c.fire0, 45.0), k)   # low, but the windows and the chimney still show it
+	_cam.global_position = inn.to_global(CINE_AT.lerp(CINE_DAWN, _ease(k)))
+	_look(CINE_SKY.lerp(CINE_FRONT, smoothstep(0.0, 0.85, k)))
+	_cine_sound(dt, k)
+	if not c.get("morning", false) and c.t > (CINE_NIGHT if c.bed else CINE_SHORT) + CINE_REST:
 		c.morning = true
 		_morning()
+
+
+## The wind gives way to still night air, and that to the morning's, with a bird now and then for as long as the ledger is up.
+func _cine_sound(dt: float, k: float) -> void:
+	Sfx.calm = move_toward(Sfx.calm, 1.0, dt)
+	Sfx.bed("night", _cam.global_position, 0.5 * (1.0 - smoothstep(0.5, 0.85, k)), 2.0, "Ambience")
+	Sfx.bed("dawn", _cam.global_position, 0.5 * smoothstep(0.5, 0.85, k), 2.0, "Ambience")
+	if k < 0.7:
+		return
+	cine.bird = float(cine.get("bird", 0.0)) - dt
+	if cine.bird <= 0.0:
+		cine.bird = randf_range(6.0, 13.0)
+		Sfx.play("dawn_birds", _cam.global_position + inn.global_basis * Vector3(randf_range(-9.0, 9.0), 4.0, -8.0), 0.6, 1.0, "Ambience", 10.0)
+
+
+## The new day starts in your own bed: your eyes open, the covers go back, and you get up beside it (BedClimb.rise).
+func _wake_up() -> void:
+	var b := _bed_node()
+	if skip_cine or b == null or player == null or player.hands == null:
+		return
+	GameState.ui_open = true   # the keeper lies still; the sun goes on across the sky
+	Film.cine = true
+	_hands_visible(false)
+	_cam = Camera3D.new()
+	_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # moved every frame, as the arms are
+	_cam.fov = player.cam.fov
+	add_child(_cam)
+	_cam.make_current()
+	rise = BedClimb.new()
+	rise.start(b, player, b.global_transform * Keyed.pose(BedClimb.AT[0][1], BedClimb.LOOK[0][1]))
+	rise.t = BedClimb.END
+	rise.rise(0.0, _cam)
+	Sfx.play("wake_up", null, 0.5)
+
+
+func _rise_update(dt: float) -> void:
+	if rise.rise(dt, _cam):
+		_risen()
+
+
+func _risen() -> void:
+	var eye: Transform3D = rise.up()
+	rise.stop()
+	rise = null
+	var floor_y: float = inn.to_global(START_AT).y
+	player.global_position = Vector3(eye.origin.x, floor_y, eye.origin.z)
+	player.rotation.y = eye.basis.get_euler().y
+	player.cam.rotation.x = eye.basis.get_euler().x
+	player.reset_physics_interpolation()
+	player.cam.make_current()
+	_cam.queue_free()
+	_cam = null
+	Film.cine = false
+	_hands_visible(true)
+	GameState.ui_open = false
+
+
+func _input(e: InputEvent) -> void:
+	if not rise and (not cine or cine.get("morning", false)) or not (e is InputEventKey or e is InputEventMouseButton) or not e.is_pressed():
+		return
+	get_viewport().set_input_as_handled()
+	if e is InputEventKey and e.physical_keycode == KEY_ESCAPE:
+		skip()
+	else:
+		_skip_t = 3.0
+
+
+## Esc: straight to the morning, or out of bed.
+func skip() -> void:
+	_skip_t = 0.0
+	if rise:
+		_risen()
+	elif cine and not cine.get("morning", false):
+		_bed_done()
+		_fade.color.a = 1.0
+		if cine.cut < 1:
+			cine.cut = 1
+			_cam.fov = CINE_FOV
+			morning.prepare(guests.guests)
+		cine.t = CINE_NIGHT if cine.bed else CINE_SHORT
+		_fade_to = 0.0
 
 
 ## 1.0 showMorning(): the tally, then the ledger (or the ending after the solstice).
 func _morning() -> void:
 	var n := GameState.n
 	n.morningDone = true
+	Film.cine = false   # the ledger wants a soft picture behind it
 	tally = MorningTally.run(guests)
 	if tally.final:
 		GameState.g.ended = true
@@ -793,6 +878,7 @@ func next_night() -> void:
 	if float(GameState.n.day) < 20.0:   # the day carries on from the dawn behind the ledger (5 AM and a few minutes), never back
 		GameState.n.day = maxf(float(GameState.n.day), _day_lapse.h0)
 	NightClock.hold = _day_lapse.h0   # this very frame too: no flash of the afternoon
+	_wake_up()
 
 
 ## The sun crosses from the morning to the new afternoon in DAY_LAPSE seconds, so it never jumps from east to west.
@@ -807,7 +893,40 @@ func _day_lapse_update(dt: float) -> void:
 		_day_lapse = {}
 
 
-## `-- --inn --night-shots <existing dir>`: the door sign closed and open, a blizzard night over the yard, dawn from the porch,
+## `-- --inn --dawn-shots <existing dir>`: into bed, the night going by and getting out of bed, a picture every half second, then quits.
+func _dawn_shots(dir: String) -> void:
+	GameState.g.tutDone = true   # not the first night: the power is on
+	GameState.g.night = 4
+	if WakeState.inst:
+		WakeState.inst._power = 1.0
+	_apply_power()
+	await get_tree().create_timer(12.0).timeout   # the mountains have streamed in
+	GameState.n.fire = 70.0
+	GameState.n.day = 23.0
+	player.global_position = inn.to_global(START_AT)
+	NightClock.hold = 23.0
+	await get_tree().create_timer(1.5).timeout
+	end_night(true)
+	var i := 0
+	var at := 0.0
+	var pressed := false
+	while not pressed or rise:
+		await RenderingServer.frame_post_draw
+		at += get_process_delta_time()
+		if at >= 0.5:
+			at = 0.0
+			get_viewport().get_texture().get_image().save_png(dir.path_join("dawn_%02d.png" % i))
+			i += 1
+		if not pressed and cine.get("morning", false):
+			pressed = true
+			next_night()
+			GameState.n.fire = 70.0
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(dir.path_join("dawn_%02d.png" % i))
+	get_tree().quit()
+
+
+## `-- --inn --night-shots <existing dir>`: the door sign closed and open, a blizzard night over the yard, dawn on the front,
 ## the morning ledger, then quits.
 func _shots(dir: String) -> void:
 	for i in 20:
@@ -848,7 +967,7 @@ func _shots(dir: String) -> void:
 	n.drift = 0.0
 	n.event = ""
 	NightClock.hold = 30.4
-	await shot.call("night_dawn_porch.png", CINE_PORCH, Vector3(-2.4, 1.8, 14.0))
+	await shot.call("night_dawn_front.png", CINE_DAWN, CINE_FRONT)
 	NightClock.hold = -1.0
 	if guests:
 		guests.reset_guests()

@@ -212,6 +212,7 @@ func _lantern(under: Node3D, at: Vector3, energy: float, reach: float) -> OmniLi
 	o.light_energy = energy
 	o.omni_range = reach
 	o.position = at + Vector3(0, 0.10, 0)
+	Hands.lamp_light(o)
 	under.add_child(o)
 	_lights.append([o, energy])
 	return o
@@ -347,7 +348,8 @@ func _build_cart() -> void:
 			l.scale = Vector3.ONE * 0.8
 			l.position = hook.position - Vector3.UP * (BAIL * 0.8 - 0.006)   # its handle over the hook
 			m.add_child(l)
-			var lit := OmniLight3D.new()   # the flame on its own glass
+			var lit := OmniLight3D.new()   # what the flame lights round it
+			Hands.lamp_light(lit)
 			lit.light_color = Color("ffbe78")
 			lit.light_energy = 0.8
 			lit.omni_range = 0.9

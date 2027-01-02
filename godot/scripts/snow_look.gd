@@ -247,6 +247,23 @@ func _feed() -> void:
 	RenderingServer.global_shader_parameter_set("snow_inn_inv", Projection(inv))
 
 
+## The first open snow sheet under `n` that faces down (wound the wrong way, so lit from underneath: a big blue patch), or "".
+static func upside_down(n: Node) -> String:
+	var seen := 0
+	for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		var called := String(mi.name).trim_prefix("@")
+		if mi.mesh == null or not ["Vista_ridge", "Drifts", "NoColHeaps", "NoColSkiBanks", "bank"].any(called.begins_with):
+			continue
+		seen += 1
+		var up := 0.0
+		var normals: PackedVector3Array = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_NORMAL]
+		for v in normals:
+			up += (mi.global_basis * v).normalized().y
+		if up < 0.0:
+			return "%s faces down (mean normal y %.2f)" % [mi.get_path(), up / normals.size()]
+	return "" if seen > 4 else "found only %d snow sheets to look at" % seen
+
+
 ## A spot on `model`'s own snow (tools/bake_clay_snow.py) with snow `reach` m all round it.
 static func clay_spot(town: Node, model: String, reach: float) -> Vector3:
 	var at: Node3D

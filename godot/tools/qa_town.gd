@@ -45,6 +45,7 @@ const VIEWS := {   # name -> [eye, look-at], in the town's own space (town_map.p
 	"east_lights_air": [Vector3(138, 20, 8), Vector3(138, 0, -12)],
 	"clothing": [Vector3(125.0, 1.7, -16.0), Vector3(125.4, 2.4, -6)],
 	"clothing_win": [Vector3(127.6, 1.7, -9.0), Vector3(128.0, 1.8, -5.4)],
+	"glass_along": [Vector3(123.0, 1.7, -7.6), Vector3(130.0, 1.8, -5.0)],   # along the shop window: the street and sky in it (shop_glass.gdshader)
 	"clothing_side": [Vector3(133.5, 2.2, -11.5), Vector3(125, 2.0, -3)],
 	"shore_stop": [Vector3(128, 1.7, 21), Vector3(140, 1.6, 18)],
 	"cedar": [Vector3(138, 1.7, 8), Vector3(139, 2.0, 36)],
@@ -214,6 +215,7 @@ const ROAD_VIEWS := {   # name -> [eye (x, z), look-at (x, z)] in the road's own
 	"cut_behind2": [Vector2(-2, 122), Vector2(8, 112)],
 	"cut_behind3": [Vector2(-8, 92), Vector2(4, 100)],
 	"cut_end": [Vector2(20, 124), Vector2(27, 152)],
+	"village_river": [Vector2(108.7, 157.2), Vector2(137.5, 142.8)],   # the fishing village's river from its bank, the lamps and windows in it
 	"maple_ave": [Vector2(98, 462), Vector2(98, 540)],     # the maples lining the way into Maplewood Falls
 	"maple_close": [Vector2(103, 500), Vector2(99, 512)],
 	"cut_stop": [Vector2(30, 138), Vector2(20, 154)],
@@ -388,6 +390,10 @@ func run() -> void:
 		await _life_views(w, cam)
 		get_tree().quit(0)
 		return
+	if "--qa-pets" in OS.get_cmdline_user_args():
+		await _pet_views(w, cam)
+		get_tree().quit(0)
+		return
 	if "--qa-ski" in OS.get_cmdline_user_args():
 		var ski: Node = load("res://tools/qa_ski.gd").new()
 		ski.dir = dir
@@ -461,8 +467,13 @@ func run() -> void:
 			var eye := w.road.to_global(Vector3(e2.x, _ground(w, w.road.to_global(Vector3(e2.x, 0, e2.y))) + up, e2.y))
 			var look := w.road.to_global(Vector3(l2.x, _ground(w, w.road.to_global(Vector3(l2.x, 0, l2.y))) + 0.8, l2.y))
 			cam.look_at_from_position(eye, look, Vector3.UP)
-			for i in 30:
+			var rv := get_viewport().get_viewport_rid()
+			RenderingServer.viewport_set_measure_render_time(rv, true)
+			var gpu := 0.0
+			for i in 60:
 				await get_tree().process_frame
+				if i >= 30:
+					gpu += RenderingServer.viewport_get_measured_render_time_gpu(rv) / 30.0
 			var rp := "%s/road_%s_%d.png" % [dir, k, int(h)]
 			for px in OS.get_environment("QA_PICK").split(";", false):   # debugging: what lies under these pixels, in road space
 				var xy := px.split(",")
@@ -472,7 +483,16 @@ func run() -> void:
 				if hit:
 					print("QA PICK ", px, " ", hit.collider.name, " road ", w.road.to_local(hit.position))
 			get_viewport().get_texture().get_image().save_png(rp)
-			print("QA TOWN saved ", rp)
+			print("QA TOWN saved %s, render gpu %.2f ms" % [rp, gpu])
+		if "signs" in OS.get_environment(ONLY_ENV).split(","):   # every road sign (build_road_signs.py), its front and its back
+			for n in w.road.find_children("SignAt_*", "Node3D", true, false):
+				for side in ["front", "back"]:
+					var at: Vector3 = n.global_position + n.global_basis.z.normalized() * (6.0 if side == "front" else -6.0) + n.global_basis.x.normalized() * 1.2
+					at.y = maxf(_ground(w, at), n.global_position.y - 1.0) + 1.7
+					cam.look_at_from_position(at, n.global_position + Vector3.UP * 1.6, Vector3.UP)
+					for i in 30:
+						await get_tree().process_frame
+					get_viewport().get_texture().get_image().save_png("%s/%s_%s_%d.png" % [dir, n.name, side, int(h)])
 		for k in VIEWS:
 			if OS.get_environment(ONLY_ENV) != "" and not (k in OS.get_environment(ONLY_ENV).split(",")):
 				continue
@@ -487,6 +507,20 @@ func run() -> void:
 			var path := "%s/town_%s_%d.png" % [dir, k, int(h)]
 			get_viewport().get_texture().get_image().save_png(path)
 			print("QA TOWN saved %s, render cpu %.2f gpu %.2f ms" % [path, ms.x, ms.y])
+		if "damp" in OS.get_environment(ONLY_ENV).split(","):   # the damp spots under the lamps (reflections.gd), each from eye level
+			for zone: Node3D in [w.town, w.road]:
+				var spots := zone.find_children("Damp*", "MeshInstance3D", false, false)
+				for i in range(0, spots.size(), 3):
+					var at: Vector3 = spots[i].global_position
+					var lamp: Vector4 = spots[i].material_override.get_shader_parameter("glint_at")[0]
+					var back := ((at - Vector3(lamp.x, at.y, lamp.z)) * Vector3(1, 0, 1)).normalized()
+					if back == Vector3.ZERO:
+						back = Vector3.BACK
+					cam.look_at_from_position(at + back * 5.0 + Vector3.UP * 1.7, at + Vector3.UP * 0.2, Vector3.UP)   # the lamp behind the spot, as it is mirrored
+					for f in 30:
+						await get_tree().process_frame
+					get_viewport().get_texture().get_image().save_png("%s/damp_%s_%d_%d.png" % [dir, zone.name, i, int(h)])
+					print("QA TOWN damp ", zone.name, " ", i, " at ", at)
 		for k in SHOP_VIEWS:
 			if OS.get_environment(ONLY_ENV) != "" and not (k in OS.get_environment(ONLY_ENV).split(",")):
 				continue
@@ -817,6 +851,67 @@ func _gas_views(w: World, cam: Camera3D) -> void:
 			var path := "%s/gas_%s_%d.png" % [dir, k, int(h)]
 			get_viewport().get_texture().get_image().save_png(path)
 			print("QA GAS saved ", path)
+
+
+## `-- --inn --qa-town <dir> --qa-pets`: the pet shop's animals and Poppy (scripts/pet_shop.gd), each view a few moments apart.
+func _pet_views(w: World, cam: Camera3D) -> void:
+	NightClock.hold = 16.0
+	var s: PetShop = w.town.get_node("Pets/PetShop")
+	var keeper := get_tree().get_first_node_in_group("player") as Node3D
+	keeper.set_physics_process(false)
+	var stand := func(p: Vector3): keeper.global_position = s.to_global(p)
+	stand.call(Vector3(-4.1, 0.1, -1.2))
+	while s.poppy.is_empty() or not s._todo.is_empty():
+		await get_tree().process_frame
+	s.poppy.rig.root.visible = true
+	var shot := func(name: String, eye: Vector3, at: Vector3, fov := 60.0):
+		cam.fov = fov
+		cam.look_at_from_position(s.to_global(eye), s.to_global(at), Vector3.UP)
+		for _i in 3:
+			await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png("%s/pets_%s.png" % [dir, name])
+		print("QA TOWN saved ", name)
+	var run := func(secs: float, at: Vector3):
+		for i in int(secs * 30.0):
+			s.step(1.0 / 30.0, at)
+	s.set_process(false)
+	var far := Vector3(-4.1, 0.1, 2.0)
+	stand.call(far)
+	await shot.call("room", Vector3(-4.1, 1.7, -0.9), Vector3(0.6, 0.9, -5.0), 70.0)
+	for i in 6:
+		run.call(3.7, far)
+		await shot.call("pups%d" % i, Vector3(-0.55, 1.35, -2.35), Vector3(-0.55, 0.2, -4.1), 50.0)
+	for i in 3:
+		run.call(2.9, far)
+		await shot.call("buns%d" % i, Vector3(2.05, 1.35, -2.35), Vector3(2.05, 0.2, -4.1), 50.0)
+	for i in 4:
+		run.call(3.3, far)
+		await shot.call("kits%d" % i, Vector3(1.2, 1.2, -2.9), Vector3(1.5, 0.75, -1.25), 50.0)
+	await shot.call("fish", Vector3(-3.4, 1.5, -7.2), Vector3(-3.4, 1.35, -8.6), 55.0)
+	await shot.call("birds", Vector3(1.5, 1.5, -7.3), Vector3(1.5, 1.25, -8.5), 50.0)
+	await shot.call("macaw", Vector3(-4.3, 1.6, -2.4), Vector3(-5.2, 1.4, -3.0), 45.0)
+	await shot.call("bath", Vector3(1.2, 1.4, -5.3), Vector3(2.0, 0.8, -6.35), 50.0)
+	var near := PetShop.PUP_PEN + Vector3(0.1, 0, 1.25)
+	for i in 400:
+		run.call(0.04, near)
+		if s.pups.filter(func(u): return u.get("up", false)).size() == 2:
+			break
+	run.call(0.5, near)
+	await shot.call("greet", near + Vector3(0, 1.5, 0), PetShop.PUP_PEN + Vector3(0, 0.3, 0.1), 65.0)
+	await shot.call("greet_side", PetShop.PUP_PEN + Vector3(-1.9, 0.7, 1.0), PetShop.PUP_PEN + Vector3(0, 0.3, 0.4), 45.0)
+	for stop in PetShop.ROUND.size():   # Poppy at each of her stops
+		s.poppy.at = PetShop.ROUND[stop][1]
+		s.poppy.yaw = PetShop.ROUND[stop][2]
+		s.poppy.way = []
+		s.poppy.stop = stop
+		s.poppy.t = 30.0
+		run.call(2.6, far)
+		var yaw: float = PetShop.ROUND[stop][2]
+		var side := Basis(Vector3.UP, yaw) * Vector3(1.5, 1.35, 0.35)
+		await shot.call("poppy%d_%s" % [stop, PetShop.ROUND[stop][0]], s.poppy.at + side, s.poppy.at + Basis(Vector3.UP, yaw) * Vector3(0, 0.95, 0.25), 65.0)
+	s.poppy.t = 0.0
+	run.call(2.2, far)
+	await shot.call("poppy_walk", s.poppy.at + Vector3(1.2, 1.3, 1.9), s.poppy.at + Vector3(0, 0.9, 0), 55.0)
 
 
 func _life_views(w: World, cam: Camera3D) -> void:

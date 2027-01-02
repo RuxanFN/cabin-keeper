@@ -321,21 +321,6 @@ func _place(what: String, at: Vector3, turn: float, size := 1.0) -> void:
 	add_child(n)
 
 
-## Make glass and flame materials glow (1.0 glowLantern).
-static func glow(n: Node, energy: float) -> void:
-	for m in n.find_children("*", "MeshInstance3D", true, false):
-		var mi := m as MeshInstance3D
-		for s in mi.mesh.get_surface_count():
-			var mat := mi.mesh.surface_get_material(s)
-			if mat and (mat.resource_name.contains("LanternGlass") or mat.resource_name.contains("LanternFlame")) and mat is BaseMaterial3D:
-				var c := mat.duplicate() as BaseMaterial3D
-				c.emission_enabled = true
-				c.emission = Color("FFB566")
-				c.emission_energy_multiplier = energy
-				mi.set_surface_override_material(s, c)
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-
 func _build_dock() -> void:
 	var d := clone("pond", "Pond_dock2")
 	if d == null:

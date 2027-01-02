@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from sounds import ALL, AMBIENT, DROP, NOTES, WHOLE
+from sounds import ALL, AMBIENT, DROP, HITS, NOTES, SKIP, WHOLE
 
 HERE = Path(__file__).resolve().parent
 RATE = 48000
@@ -38,9 +38,9 @@ def read(p):
         return np.frombuffer(w.readframes(w.getnframes()), '<i2').reshape(-1, w.getnchannels()).mean(axis=1) / 32768
 
 
-def faded(x, out=.2):
-    x, f = x.copy(), int(out * RATE)
-    x[:RATE // 20] *= np.linspace(0, 1, RATE // 20)
+def faded(x, out=.2, into=.05):
+    x, f, n = x.copy(), int(out * RATE), int(into * RATE)
+    x[:n] *= np.linspace(0, 1, n)
     x[-f:] *= np.linspace(1, 0, f) ** 2
     return x
 
@@ -58,6 +58,12 @@ def takes(name, x):
         e = envelope(x, 50)
         if e.max() < -62:   # now and then a clip comes back silent
             return []
+        if name in HITS:   # from the very hit, as the picture shows it, to where its echo is gone
+            f = envelope(x)
+            hit = max(0, np.flatnonzero(f > f.max() - 12)[0] * RATE // 200 - RATE // 200)
+            on = np.flatnonzero(e > e.max() - 42)
+            t = x[hit:(on[-1] + 2) * RATE // 20]
+            return [faded(t, min(.6, len(t) / RATE / 3), .002)]
         on = np.flatnonzero(e > e.max() - 26)
         return [faded(x[max(0, on[0] - 2) * RATE // 20:(on[-1] + 6) * RATE // 20], 3 if name in ('geese', 'plow_far') else .2)]   # those go off into the distance
     e = envelope(x)
@@ -121,6 +127,8 @@ def main(raw, out):
         if name.startswith('combo'):
             parts = scale(parts)
         parts = [p for i, p in enumerate(parts) if i not in DROP.get(name, ())]
+        if name in SKIP:
+            parts = [faded(p[int(SKIP[name] * RATE):], .2, .02) for p in parts]
         need = 1 if loop else ALL[name][0] if name.startswith('combo') else (ALL[name][0] + 1) // 2
         if len(parts) < need or min(loudness(p) for p in parts) < -78:
             bad.append(f'{name}: {len(parts)} good takes, want {ALL[name][0]}')

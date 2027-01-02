@@ -85,45 +85,33 @@ vec2 s_dunes(vec2 xz, out vec3 tone) {
 	vec3 roll = s_noise_d(xz * 0.022 + 60.0);
 	float crust = smoothstep(0.52, 0.6, s_noise(wr * vec2(0.018, 0.045) + 5.0) * 0.7 + s_noise(wr * vec2(0.09, 0.26) + 33.0) * 0.3);
 	float streak = s_noise(wr * vec2(0.05, 0.55) + 14.0) * 0.6 + s_noise(wr * vec2(0.14, 1.3) + 70.0) * 0.4;
-	tone = mix(vec3(1.0), vec3(0.7, 0.81, 0.96), crust * (0.6 + 0.4 * streak));
-	tone *= mix(vec3(1.0), vec3(0.72, 0.83, 0.98), lee * on) * (1.0 + 0.07 * crest * on);
+	tone = mix(vec3(1.0), vec3(0.88, 0.93, 0.985), crust * (0.6 + 0.4 * streak));
+	tone *= mix(vec3(1.0), vec3(0.86, 0.92, 0.99), lee * on) * (1.0 + 0.07 * crest * on);
 	tone *= 0.91 + 0.18 * streak;
 	// the land under it, 60-150 m across: swells that catch the sun, blue hollows between them, and here and there a field of fresh snow
 	vec3 swell = s_noise_d(xz * 0.0085 + 11.0);
-	tone *= mix(vec3(0.78, 0.87, 1.0), vec3(1.05, 1.03, 1.0), smoothstep(0.3, 0.68, swell.x));
+	tone *= mix(vec3(0.93, 0.96, 1.0), vec3(1.05, 1.03, 1.0), smoothstep(0.3, 0.68, swell.x));
 	float fresh_k = smoothstep(0.6, 0.72, s_noise(xz * 0.013 + 140.0));
 	tone = mix(tone, vec3(1.06, 1.05, 1.03), fresh_k * 0.7);
 	return (WIND * up + across * (up * side * 12.0)) * (1.0 - 0.8 * fresh_k) + roll.yz * 0.6 + swell.yz * 0.55;
 }
 
-// The same within a stone's throw, everywhere (Kevin, 2026-12-28: "super flat"): drifts 6 m apart with a sharp lee side, and between them
-// slabs of old wind crust with a broken edge. Gives the slope along x and z, and the snow's colour there.
-vec2 s_drifts(vec2 xz, float fw, out vec3 tone) {
+// The ground's own soft shapes, everywhere: low wind-laid swells 12 m, 5 m and 2 m across, a little longer down the wind than over it, each layer
+// turned against the last so no grid or row of stripes shows. They are only ever a slope for the light to fall on, so they look right at every hour. Blue hollows
+// used to be painted on here instead: flat snow was covered in streaks and patches that read as shadows of nothing (Kevin, 2027-01-01).
+// Gives the slope along x and z; `high`: 0 in a hollow .. 1 on a swell.
+vec2 s_swells(vec2 xz, float fw, out float high) {
 	vec2 across = vec2(-WIND.y, WIND.x);
 	vec2 wr = vec2(dot(xz, WIND), dot(xz, across));
-	vec3 w1 = s_noise_d(wr * vec2(0.05, 0.075) + 21.0);
-	vec3 w2 = s_noise_d(wr * vec2(0.17, 0.24) + 47.0);
-	float f = fract(wr.x * 0.16 + w1.x * 2.6 + w2.x * 0.55);
-	vec2 bend = vec2(0.16 + w1.y * 0.13 + w2.y * 0.0935, w1.z * 0.195 + w2.z * 0.132) / 0.16;
-	float on = smoothstep(0.38, 0.66, s_noise(wr * vec2(0.045, 0.065) + 80.0));
-	float lee = smoothstep(0.62, 0.72, f) * (1.0 - smoothstep(0.86, 1.0, f)) * on;
-	float up = 0.2 * smoothstep(0.0, 0.3, f) * (1.0 - smoothstep(0.56, 0.66, f)) * on - 0.62 * lee;
-	vec3 e = s_noise_d(wr * vec2(0.55, 1.1) + 9.0);
-	float slab = s_noise(wr * vec2(0.1, 0.17) + 120.0) * 0.78 + e.x * 0.22;
-	float crust = smoothstep(0.54, 0.58, slab) * (1.0 - on * 0.7);
-	float rim = smoothstep(0.5, 0.54, slab) * (1.0 - smoothstep(0.54, 0.59, slab)) * (1.0 - on * 0.7);
-	// a high sun hardly shades any of this: the hollows are painted in, blue as the sky (never grey: it reads as dirt)
-	float rise = smoothstep(0.0, 0.6, f) * (1.0 - smoothstep(0.64, 0.8, f));   // how high on its drift
-	tone = mix(vec3(1.0), vec3(0.76, 0.86, 0.985), crust * (0.75 + 0.5 * e.x)) * mix(vec3(1.0), vec3(0.66, 0.79, 0.97), max(lee, rim * 0.55));
-	tone *= mix(vec3(1.0), mix(vec3(0.8, 0.88, 0.985), vec3(1.04, 1.03, 1.02), rise), on);
-	vec2 sl = (WIND * bend.x + across * bend.y) * up * 1.35 + (WIND * e.y * 0.55 + across * e.z * 1.1) * crust * 0.14;
-	float small = 1.0 - smoothstep(0.03, 0.12, fw);
-	if (small > 0.0) {   // clods and dimples a hand across, in patches
-		vec3 l = s_noise_d(xz * 2.6 + 33.0);
-		float k = clamp((l.x - 0.66) / 0.24, 0.0, 1.0);
-		float some = smoothstep(0.5, 0.68, s_noise(xz * 0.13 + 71.0)) * small;
-		sl += l.yz * 2.6 * k * (1.0 - k) * 0.6 * some;
-		tone *= 1.0 + (k * 0.05 - 0.02) * some;
+	vec3 a = s_noise_d(wr * vec2(0.065, 0.1) + 21.0);
+	vec2 q = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * xz;
+	vec3 b = s_noise_d(q * 0.19 + a.x * 0.7 + 47.0);
+	vec2 sl = (WIND * a.y * 0.065 + across * a.z * 0.1) * 2.6 + (vec2(0.8, -0.6) * b.y + vec2(0.6, 0.8) * b.z) * 0.19 * 0.8;
+	high = a.x * 0.6 + b.x * 0.4;
+	float small = 1.0 - smoothstep(0.1, 0.5, fw);
+	if (small > 0.0) {
+		vec3 c = s_noise_d(vec2(q.y, -q.x) * 0.52 + 9.0);
+		sl += (vec2(-0.6, -0.8) * -c.y + vec2(0.8, -0.6) * -c.z) * 0.52 * 0.14 * small;
 	}
 	return sl;
 }
@@ -308,8 +296,9 @@ void snow_surface(vec3 bc, vec3 w, vec3 sw, vec3 eye, bool trails, float rip_k, 
 	// 1.0's snow textures (snowTextures): sRGB .9-1 crust tinted (.97, .985, 1), or .93-1 powder; in linear light about .85
 	vec3 crust = (0.9 + grain * 0.1) * vec3(0.97, 0.985, 1.0);
 	crust = pow((crust + 0.055) / 1.055, vec3(2.4));
-	vec3 cast = mix(vec3(0.95, 0.97, 1.0), vec3(0.99, 0.955, 1.0), smoothstep(0.4, 0.8, n1));   // cool blue into a little lavender
-	cast = mix(cast, vec3(0.935, 0.958, 0.99), smoothstep(0.55, 0.85, n2) * 0.55);              // and a paler blue in places (grey read as dirt by day)
+	// a breath of colour, never enough to see where one patch ends: stronger, it read as blue and lavender stains on flat snow
+	vec3 cast = mix(vec3(0.955, 0.966, 0.995), vec3(0.97, 0.968, 0.997), smoothstep(0.3, 0.8, n1));
+	cast *= 0.99 + 0.02 * n2;
 	alb = bc * cast * (0.985 + n3 * 0.03) * crust;
 	// trails: pressed snow a little darker and bluer and smoother, the rim a touch brighter, the normal bent along the
 	// dent; two layers of noise shift the read so the edges look ragged, not like a stamp
@@ -360,9 +349,9 @@ void snow_surface(vec3 bc, vec3 w, vec3 sw, vec3 eye, bool trails, float rip_k, 
 	float scour = cheap ? 0.18 : smoothstep(0.54 - 0.4 * wind_k, 0.84 - 0.4 * wind_k, s_noise(xz * 0.045 + vec2(31.0, -7.0)));
 	float crest;
 	vec2 relief = s_relief(xz, scour, fine, crest) * rip_k;
-	alb *= mix(vec3(1.0), mix(vec3(0.95, 0.965, 0.99), vec3(0.8, 0.86, 0.96), wind_k), scour * 0.8);
+	alb *= mix(vec3(1.0), mix(vec3(0.985, 0.99, 0.997), vec3(0.95, 0.965, 0.99), wind_k), scour * 0.8);
 	alb *= 1.0 + (crest * crest - 0.35) * (0.04 + 0.08 * scour) * (1.0 + 1.5 * smoothstep(0.0, 0.3, ck_alpen.y)) * min(rip_k, 1.0) * fine * (1.0 - pressed);
-	alb *= mix(vec3(1.0), vec3(0.8, 0.89, 1.0), crusted * 0.85) * (1.0 + 0.08 * (fresh - 0.4));
+	alb *= mix(vec3(1.0), vec3(0.9, 0.94, 0.985), crusted * 0.85) * (1.0 + 0.08 * (fresh - 0.4));
 	// grain as a bump too: crusty powder, not paint (fades sooner than the ripples, it is finer)
 	float gfine = 1.0 - smoothstep(0.012, 0.05, fw);
 	// the relief into the normal: the trails' own slope, the wind's ripples and the grain (packed trails are smooth)
@@ -370,23 +359,18 @@ void snow_surface(vec3 bc, vec3 w, vec3 sw, vec3 eye, bool trails, float rip_k, 
 	vec2 sl = -(relief * 0.12 + gn.yz * 0.022 * gfine * (1.2 - 0.5 * fresh + 0.5 * crusted)) * smooth_t;
 	tilt = vec3(sl.x, 0.0, sl.y) + tg;
 	if (trails && !cheap) {
-		vec3 tone;
 		float open_ = 1.0 - pressed;
-		float dk = max(snow_dunes, 0.65 * open_);
-		vec2 du = s_dunes(xz, tone);
-		tilt -= vec3(du.x, 0.0, du.y) * dk;
-		alb *= mix(vec3(1.0), tone, dk);
-		float near = (1.0 - smoothstep(0.25, 1.0, fw)) * open_ * (1.0 - 0.45 * fresh * (1.0 - wind_k)) * (1.0 - snow_dunes);   // new snow rounds them off
-		if (near > 0.0) {
-			du = s_drifts(xz, fw, tone);
-			tilt -= vec3(du.x, 0.0, du.y) * near;
-			alb *= mix(vec3(1.0), tone * sqrt(tone), near);
-			near *= 0.6 * (1.0 - smoothstep(0.08, 0.35, fw));   // and small ones between them, 2 m apart
-			if (near > 0.0) {
-				du = s_drifts(xz * 2.7 + 17.0, fw * 2.7, tone);
-				tilt -= vec3(du.x, 0.0, du.y) * near;
-				alb *= mix(vec3(1.0), tone, near);
-			}
+		if (snow_dunes < 1.0) {
+			float high;
+			vec2 sw_ = s_swells(xz, fw, high);
+			tilt -= vec3(sw_.x, 0.0, sw_.y) * open_ * (1.0 - snow_dunes) * (1.0 - 0.3 * fresh * (1.0 - wind_k));   // new snow rounds them off
+			alb *= mix(vec3(1.0), mix(vec3(0.962, 0.974, 0.99), vec3(1.008, 1.006, 1.0), smoothstep(0.25, 0.75, high)), open_ * (1.0 - snow_dunes));
+		}
+		if (snow_dunes > 0.0) {
+			vec3 tone;
+			vec2 du = s_dunes(xz, tone);
+			tilt -= vec3(du.x, 0.0, du.y) * snow_dunes;
+			alb *= mix(vec3(1.0), tone, snow_dunes);
 		}
 	}
 	if (trails && !cheap && snow_state.w > 0.01) {
@@ -408,7 +392,7 @@ vec3 snow_light(float nl, float atten, vec3 color) {
 	float wrap = clamp((nl + soft) / (1.0 + soft), 0.0, 1.0);   // the terminator sinks into the snow
 	float core = clamp(nl, 0.0, 1.0);
 	core = mix(core, smoothstep(0.0, 0.8, core), smoothstep(0.0, 0.3, ck_alpen.y));   // the sun's grazing light is still cold: warm, it muddied the slopes
-	vec3 into = mix(vec3(0.6, 0.76, 1.0), vec3(1.02, 1.0, 0.97), core);   // where it only wraps, the light comes back cold blue; full on, a hair warm
+	vec3 into = mix(vec3(0.6, 0.76, 1.0), vec3(1.005, 1.0, 0.985), smoothstep(0.0, 0.45, core));   // where it only wraps, the light comes back cold blue; full on, a hair warm
 	return wrap * 0.82 * into * atten * color / PI;   // the wrap adds light at grazing angles: keep the moonlit yard as dim as 1.0
 }
 

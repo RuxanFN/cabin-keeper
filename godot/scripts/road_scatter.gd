@@ -240,7 +240,7 @@ func trees() -> Dictionary:
 	var count := [0]   # (a lambda copies plain ints)
 	var towers: Array = road.props_at.get("tower", [])
 	var add := func(kind, xf: Transform3D, r: float):
-		if LookoutTower.cut(towers, road.town_at, xf.origin) or SledRun.on_run(xf.origin.x, xf.origin.z, 1.0) or SkiLine.on_hill(xf.origin.x, xf.origin.z, 1.5):   # the tower's line of sight to the town stays open, the sled run, and the ski hill (it plants its own)
+		if LookoutTower.cut(towers, road.town_at, xf.origin) or Zipline.under(xf.origin) or SledRun.on_run(xf.origin.x, xf.origin.z, 1.0) or SkiLine.on_hill(xf.origin.x, xf.origin.z, 1.5):   # the tower's line of sight to the town stays open, the sled run, and the ski hill (it plants its own)
 			return
 		spots[kind].append(xf)
 		_take(xf.origin.x, xf.origin.z, r)
@@ -419,10 +419,10 @@ func mound(st: SurfaceTool, g: Vector3, tg: Vector3, a: float, b: float, top: fl
 		for si in segs:
 			var sj := (si + 1) % segs
 			if ri == 2:
-				for v: Vector3 in [n0[si], n1[0], n0[sj]]:
+				for v: Vector3 in [n0[si], n0[sj], n1[0]]:
 					st.add_vertex(v)
 			else:
-				for v: Vector3 in [n0[si], n1[si], n0[sj], n0[sj], n1[si], n1[sj]]:
+				for v: Vector3 in [n0[si], n0[sj], n1[si], n0[sj], n1[sj], n1[si]]:   # clockwise from above, or the drift is lit from underneath
 					st.add_vertex(v)
 
 

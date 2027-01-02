@@ -107,6 +107,7 @@ func build(at: Dictionary) -> void:
 	_gate = cage.find_child("NoColGate", true, false)
 	_gate.set_meta("shut", _gate.position)
 	_wheel = tower.find_child("NoColWheel", true, false)
+	Fair.cast(self)   # all that stands on the lot, before the cavern joins it
 	_hole = MeshInstance3D.new()
 	var disc := QuadMesh.new()
 	disc.orientation = PlaneMesh.FACE_Y

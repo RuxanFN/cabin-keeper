@@ -22,6 +22,9 @@ const FINISH := {
 	"CarChrome": [0.14, 0.95, 0.5, CHROME], "NpcChrome": [0.16, 0.95, 0.5, CHROME], "CarSatin": [0.3, 0.85, 0.5, Color(0.72, 0.64, 0.56)],
 	"CarMirrorGlass": [0.03, 1.0, 0.5],
 }
+const WORN := ["CarPaintBlue", "CarBandCream", "CarSatin", "CarChrome", "CarWheelCream"]   ## car_wear.py
+const WEAR := preload("res://assets/car/car_wear.png")
+const WEAR_ROUGH := preload("res://assets/car/car_wear_rough.png")
 const DEEP := 0.45   ## how bright the picture is in the paint: more of it washed the blue out
 
 static var _shade_tex: ImageTexture
@@ -66,6 +69,22 @@ static func dress(car: Node3D, model: Node, inside := PackedStringArray()) -> vo
 			m.clearcoat_enabled = false
 			if f.size() > 3:
 				m.albedo_color = f[3]
+
+
+## Forty winters on the keeper's own truck: what car_wear.py painted lies over its paint, whatever colour the garage gave it, and is dull where the paint shines.
+static func age(model: Node) -> void:
+	var seen := {}
+	for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		for s in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(s) as StandardMaterial3D
+			if m == null or seen.has(m) or not m.resource_name in WORN:
+				continue
+			seen[m] = true
+			m.detail_enabled = true
+			m.detail_albedo = WEAR
+			if m.metallic < 0.5:
+				m.roughness = 1.0
+				m.roughness_texture = WEAR_ROUGH
 
 
 ## The shade under a car, in any light: the sky's light hardly reaches there. `box`: its footprint, metres.

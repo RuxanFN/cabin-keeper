@@ -1,11 +1,16 @@
 shader_type spatial;
 render_mode cull_back, depth_draw_opaque;
 #include "res://shaders/mist.gdshaderinc"
+#include "res://shaders/water.gdshaderinc"
+global uniform vec4 ck_fog;
+global uniform vec4 ck_alpen;
+#include "res://shaders/mirror.gdshaderinc"
 // Patches on the mountain road (road_patches.gd): black ice, slush and meltwater puddles, each a thin mesh laid on the
 // asphalt. UV runs -1..1 across the patch's ellipse; the edge is ragged (noise), and each kind draws itself:
 //   ice (kind 0)    a clear glaze: the road shows through darker and glossy, with frozen cracks (no sparkles: matte, never glittery)
 //   slush (kind 1)  grey-brown wet snow in lumps, pushed into two tyre ruts, darker and wetter where it is thin
 //   puddle (kind 2) black water with the sky's sheen, rings that ripple out, and a slushy rim at its edge
+//   damp (kind 3)   under a lamp (reflections.gd): the paving darkened by wet, small puddles in it that mirror the sky and that lamp
 uniform int kind = 0;
 uniform float seed = 0.0;
 uniform float wake = 0.0;          // 0..1, a car just went through: the puddle rocks, rings run out
@@ -27,6 +32,9 @@ void fragment() {
 	vec2 q = UV * 2.0 - 1.0;
 	vec2 w = wpos.xz;
 	float edge = length(q) + (fbm(q * 2.6 + seed) - 0.5) * 0.55;   // a ragged ellipse
+	if (kind == 3) {
+		edge = length(q);   // its own outline, below
+	}
 	float inside = smoothstep(1.0, 0.82, edge);
 	if (inside < 0.01) discard;
 	if (kind == 0) {
@@ -52,6 +60,20 @@ void fragment() {
 		float dy = fbm((w + vec2(0, e)) * 3.2 + seed) - lump;
 		NORMAL_MAP = normalize(vec3(-dx * 6.0, -dy * 6.0, 1.0)) * 0.5 + 0.5;
 		ALPHA = inside * mix(0.85, 1.0, thick);
+	} else if (kind == 3) {
+		float low = 0.52 - edge * 0.95 + wq_noise(q * 1.5 + seed).x * 0.8 + wq_noise(q * 3.7 + seed * 1.3).x * 0.22;   // how deep the water stands
+		float pool = smoothstep(0.0, 0.035 + fwidth(low), low) * inside;
+		float damp = smoothstep(-0.42, 0.0, low) * inside;
+		vec2 g = vec2(noise(w * 7.0 + TIME * 0.4), noise(w * 7.0 - TIME * 0.35 + 5.0)) - 0.5;
+		vec3 n = normalize(vec3(g.x * 0.04, 1.0, g.y * 0.04));
+		ALBEDO = vec3(0.022, 0.024, 0.028);
+		ROUGHNESS = mix(0.4, 0.06, pool);
+		SPECULAR = mix(0.25, 0.5, pool);
+		ALPHA = damp * mix(0.45, 0.94, pool);
+		vec3 v = normalize(CAMERA_POSITION_WORLD - wpos);
+		vec3 r = reflect(-v, n);
+		float f = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 4.0);
+		EMISSION = mirror_sky(r * vec3(1.0, 0.5, 1.0)) * mix(0.10, 0.75, f) * pool + mirror_lamps(wpos, r, mix(vec2(30.0, 3.0), vec2(420.0, 5.0), pool)) * mix(0.05, 0.9, pool);   // long warm streaks, as on wet asphalt
 	} else {
 		float r = length(q - wake_at);
 		float rings = sin(r * 40.0 - TIME * 9.0) * exp(-r * 3.0) * wake;

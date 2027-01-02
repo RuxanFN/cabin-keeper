@@ -86,6 +86,7 @@ func _build() -> void:
 		else:
 			mi.visibility_range_begin = NEAR
 			mi.visibility_range_end = 2000.0   # set, so no size rule (mountain_road.gd _draw_distances) can hide it
+			Shade.twin(mi).visibility_range_end = 2000.0   # as the train's bridge
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = QuadMesh.new()

@@ -5,7 +5,7 @@ extends Control
 
 const ICON := {"wood": "it_wood", "axe": "it_axe", "pick": "it_pick", "icepick": "it_pick", "shovel": "it_shovel", "rod": "it_rod", "lantern": "it_lantern", "log": "it_log",
 	"cup": "it_cup", "blanket": "it_blanket", "dough": "it_dough", "tray": "it_dough", "cookies": "it_cookies", "veg": "it_veg", "crate": "it_crate",
-	"brush": "it_brush", "thermos": "it_thermos", "cat": "it_cat", "vinyl": "it_vinyl", "guitar": "it_guitar",
+	"brush": "it_brush", "thermos": "it_thermos", "cat": "it_cat", "vinyl": "it_vinyl", "guitar": "it_guitar", "rocket": "it_rocket",
 	"broom": "it_broom", "shopbasket": "it_basket"}
 const DISH := {"soup": "it_soup", "stew": "it_stew", "porridge": "it_porridge", "chowder": "it_chowder", "fishstew": "it_fishstew",
 	"mushsoup": "it_mushsoup", "carrotsoup": "it_carrotsoup", "onionsoup": "it_onionsoup"}

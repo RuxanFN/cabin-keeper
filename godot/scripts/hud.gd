@@ -71,6 +71,7 @@ func _ready() -> void:
 	_car_keys = HudCarKeys.new()
 	_board.add_child(_car_keys)
 	_minimap = HudMinimap.new()
+	_minimap.add_to_group("hud_minimap")
 	_board.add_child(_minimap)
 	_prompt = HBoxContainer.new()   # just under the crosshair, centred (placed in _process)
 	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -190,6 +191,12 @@ func saved() -> void:
 	tw.tween_property(_saved, "modulate:a", 0.0, 0.8)
 
 
+## Both hands busy close up (Hands.job): what to do is told at the top, off the work and your hands.
+func _at_work() -> bool:
+	var pl := get_tree().get_first_node_in_group("player")
+	return pl != null and pl.hands != null and pl.hands.job != ""
+
+
 func _process(dt: float) -> void:
 	_note_t -= dt
 	_prompt.visible = not GameState.ui_open   # the E prompt does not show through a menu's wash
@@ -199,7 +206,7 @@ func _process(dt: float) -> void:
 	PixelHud.fill(_board)
 	var vp := _board.size
 	_prompt.reset_size()
-	_prompt.position = Vector2(roundf((vp.x - _prompt.size.x) / 2.0 / p), roundf(vp.y / 2.0 / p) + 14) * p
+	_prompt.position = Vector2(roundf((vp.x - _prompt.size.x) / 2.0 / p), roundf(vp.y * 0.09 / p) if _at_work() else roundf(vp.y / 2.0 / p) + 14) * p
 	_note.reset_size()
 	_note.position = Vector2(roundf((vp.x - _note.size.x) / 2.0 / p), 40) * p
 	_saved.reset_size()
@@ -295,6 +302,8 @@ func _build_shop(_title: String, note: String) -> void:
 		var desc := "You have %d." % owned if owned else ""
 		if it.has("stock"):
 			desc = "%d more of each thing you cook with." % it.stock
+		if it.has("rockets"):
+			desc = "Light it in the snow by the cabin." if it.rockets == 1 else "Cheaper by the box. You have %d." % int(GameState.g.get("rockets", 0))
 		var row := UpgradeBoard.item(it.name, desc, b, kept)
 		col.add_child(PixelUi.fit(row, Vector2(0, 23), 6))
 		rows.append(b)
@@ -350,6 +359,8 @@ func _buy(title: String, it: Dictionary) -> void:
 		return
 	if it.has("bait"):   # the fishing village's bait shop (fishing_village.gd)
 		FishData.add_bait(g, it.bait)
+	elif it.has("rockets"):   # the firehouse: they wait in the red box on the cabin's porch (fireworks.gd)
+		g.rockets = int(g.get("rockets", 0)) + int(it.rockets)
 	elif it.has("stock"):   # the grocery: pantry baskets
 		Pantry.add(int(it.stock))
 		GameState.n["shopped"] = true   # the map shows the way home (DriveMap.errand)

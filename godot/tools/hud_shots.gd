@@ -41,7 +41,7 @@ func run() -> void:
 	if "--text" in args:   # 0 Normal, 1 Large, 2 Largest
 		GameState.settings["text"] = int(args[args.find("--text") + 1])
 		PixelUi.refresh()
-	if "--hud" in args:   # HUD size, 0.75 to 1.5
+	if "--hud" in args:   # HUD size, 0.5 to 2
 		GameState.settings["hud"] = float(args[args.find("--hud") + 1])
 	if "--car" in args:   # the chase view's HUD on the road (the bars are fed by hand: no car is driven)
 		await _car()

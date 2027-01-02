@@ -89,6 +89,7 @@ func _ready() -> void:
 	await LoadingScreen.step(0.76)
 	$Inn.add_child(OutsideProps.new())   # rocker, boot mat, icicles, chimes, shrubs, boulders, signpost, grass (port PR 15)
 	await LoadingScreen.step(0.81)
+	$Inn.add_child(Fireworks.new())
 	$Inn.add_child(Bonfire.new())   # the stone-ring bonfire out back (port PR 15)
 	await LoadingScreen.step(0.83)
 	$Inn.add_child(Birds.new())   # chickadees and the hare (port PR 15)
@@ -118,6 +119,10 @@ func _ready() -> void:
 		var mus: Node = load("res://tools/music_shots.gd").new()
 		mus.dir = args[args.find("--music-shots") + 1]
 		add_child(mus)
+	if "--payoff-shots" in args:   # tools/payoff_shots.gd: the tip jar, the golden guest, the fireworks
+		var pay: Node = load("res://tools/payoff_shots.gd").new()
+		pay.dir = args[args.find("--payoff-shots") + 1]
+		add_child(pay)
 	if "--fx-shots" in args:   # tools/fx_shots.gd: smoke, fire, sparks, steam and snow puffs
 		var fxs: Node = load("res://tools/fx_shots.gd").new()
 		fxs.dir = args[args.find("--fx-shots") + 1]
@@ -494,6 +499,10 @@ func _ready() -> void:
 		var ck: Node = load("res://tools/cockpit_shots.gd").new()
 		ck.dir = args[args.find("--cockpit-shots") + 1]
 		add_child(ck)
+	if "--ground-dump" in args:   # the valley's ground and rock as triangles, for tools/bake_minimap_land.py
+		var gd: Node = load("res://tools/dump_ground.gd").new()
+		gd.dir = args[args.find("--ground-dump") + 1]
+		add_child(gd)
 	if "--qa-trunk" in args:   # the trunk and the snow brush through real keys (tools/qa_trunk.gd)
 		add_child(load("res://tools/qa_trunk.gd").new())
 	if "--car-inspect" in args:   # the car's cabin from every seat and corner, for hunting clipping and odd shapes
@@ -538,6 +547,10 @@ func _ready() -> void:
 		var phs: Node = load("res://tools/photo_shots.gd").new()
 		phs.dir = args[args.find("--photo-shots") + 1]
 		add_child(phs)
+	if "--zip-shots" in args:   # the zipline, its two ends and the ride (tools/zip_shots.gd)
+		var zsh: Node = load("res://tools/zip_shots.gd").new()
+		zsh.dir = args[args.find("--zip-shots") + 1]
+		add_child(zsh)
 	if "--sled-shots" in args:   # the sled run from outside and from the sled (tools/sled_shots.gd)
 		var srs: Node = load("res://tools/sled_shots.gd").new()
 		srs.dir = args[args.find("--sled-shots") + 1]

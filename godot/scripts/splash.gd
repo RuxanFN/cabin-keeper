@@ -384,7 +384,7 @@ func _come_in(dt: float) -> void:
 ## The splash has come out on the menu's picture: its music starts there, and the title takes it over.
 func _early_music() -> void:
 	_tune = AudioStreamPlayer.new()
-	_tune.stream = load(Sfx.record_path(Sfx.RECORDS.keys()[0]))   # title.gd _songs
+	_tune.stream = load(Sfx.record_path(Sfx.menu_songs()[0]))   # the one title.gd starts at
 	var v: float = GameState.settings.get("music", 0.55)
 	_tune.volume_db = -80.0 if v <= 0.0 else linear_to_db(v)   # title.gd _apply_volume
 	add_child(_tune)

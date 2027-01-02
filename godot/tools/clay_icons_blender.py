@@ -85,6 +85,7 @@ def one(name, file, node, rot=(0, 0, 0), roll=0, up=.85, vertex=False, side=-.35
 # ---- carried
 one('it_axe', 'clay_held', 'Item_axe', roll=-38, up=.35, stretch=(1.7, 2.2, 1))
 one('it_pick', 'clay_ice', 'Item_icepick', roll=-38, up=.35, stretch=(1.35, 2.2, 1))
+one('it_wrench', 'keeper_car', 'Wrench', roll=-38, up=.35, tint=steel())
 one('it_shovel', 'clay_held', 'Item_shovel', roll=-38, up=.4, stretch=(1.9, 1.9, 1))
 @icon('it_rod', up=.2, side=-.15)
 def _():   # bent a little by what hangs on it: cork, brass reel, line and a red float

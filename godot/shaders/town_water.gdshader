@@ -6,6 +6,9 @@ render_mode cull_back;
 // ripples slowly in world space.
 
 #include "res://shaders/run_water.gdshaderinc"
+global uniform vec4 ck_fog;
+global uniform vec4 ck_alpen;
+#include "res://shaders/mirror.gdshaderinc"
 uniform vec4 deep : source_color = vec4(0.08, 0.16, 0.21, 1.0);
 uniform vec4 shallow : source_color = vec4(0.32, 0.46, 0.52, 1.0);
 uniform float flow = 0.0;    // UV v per second: 0 still water (world-space ripples)
@@ -24,7 +27,8 @@ void fragment() {
 	if (flow > 0.0) {
 		vec3 w = rw_river(vec2(UV.x, rw_down(UV)), TIME * flow, TIME);
 		tone = w.x;
-		NORMAL_MAP = normalize(vec3(-(vec2(w.y, -w.z) + g), 1.0)) * 0.5 + 0.5;
+		g += vec2(w.y, -w.z);
+		NORMAL_MAP = normalize(vec3(-g, 1.0)) * 0.5 + 0.5;
 	} else {
 		vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
 		NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
@@ -32,4 +36,5 @@ void fragment() {
 	ALBEDO = mix(deep.rgb, shallow.rgb, tone * 0.35);
 	ROUGHNESS = 0.05 + 0.05 * wk;
 	SPECULAR = 0.6;
+	EMISSION = mirror_at(wp, normalize(CAMERA_POSITION_WORLD - wp), normalize(vec3(-g.x, 1.0, -g.y)));
 }

@@ -89,11 +89,11 @@ func _dress() -> void:
 		if _lamp:
 			_lamp.transform = Transform3D(Basis.IDENTITY, Vector3(0, -0.3, 0))
 			hook.add_child(_lamp)
-			Pond.glow(_lamp, 1.6)
+			Hands.glow_lantern(_lamp, 1.2)
 		_light = OmniLight3D.new()
 		_light.light_color = Color("FFB15A")
 		_light.omni_range = 6.0
-		_light.omni_attenuation = 2.0
+		_light.omni_attenuation = 1.2   # at 2 the wall it hangs on burnt white (OutsideProps._lantern)
 		_light.light_energy = 0.0
 		_light.position.y = -0.2
 		Hands.lamp_light(_light)
@@ -129,7 +129,7 @@ func _process(dt: float) -> void:
 	for w in _glass:
 		w.emission_energy_multiplier = 1.1 if on else 0.0
 	if _light:
-		_light.light_energy = 1.8 * NightSky.I2E if on else 0.0
+		_light.light_energy = 1.03 * NightSky.I2E if on else 0.0
 	if _lamp:
 		_lamp.visible = on
 	if _smoke:

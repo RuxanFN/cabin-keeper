@@ -47,12 +47,7 @@ func _ready() -> void:
 			if m == null:
 				continue
 			if m.resource_name.begins_with("ClearGlass"):   # the shop window: you see the shelves through it (shop.gd)
-				var g := m.duplicate() as StandardMaterial3D
-				g.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-				g.albedo_color.a = 0.14
-				g.roughness = 0.05
-				g.metallic_specular = 0.9
-				mi.set_surface_override_material(i, g)
+				mi.set_surface_override_material(i, Reflections.glass(m))
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			elif m.resource_name.begins_with("GasTube") or m.resource_name.begins_with("GasLampLit"):   # dark by day
 				var g := m.duplicate() as StandardMaterial3D
@@ -317,38 +312,8 @@ func _hose(key: String, to: Vector3) -> void:
 	for i in 31:
 		var t := i / 30.0
 		pts.append(o0.bezier_interpolate(c1, c2, o3, t))
-	_hose_mi.mesh = _tube(pts, 0.022, still.get_active_material(0))
+	_hose_mi.mesh = Fx.tube(pts, 0.022, still.get_active_material(0))
 	_hose_mi.visible = true
-
-
-static func _tube(pts: PackedVector3Array, r: float, mat: Material) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	const SEG := 8
-	for i in pts.size():
-		var t := (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]).normalized()
-		var n := t.cross(Vector3.UP)
-		n = (n if n.length() > 0.01 else t.cross(Vector3.RIGHT)).normalized()
-		var bn := t.cross(n)
-		for k in SEG:
-			var a := TAU * k / SEG
-			var d := n * cos(a) + bn * sin(a)
-			st.set_normal(d)
-			st.add_vertex(pts[i] + d * r)
-	for i in pts.size() - 1:
-		for k in SEG:
-			var a := i * SEG + k
-			var b := i * SEG + (k + 1) % SEG
-			st.add_index(a)
-			st.add_index(b)
-			st.add_index(a + SEG)
-			st.add_index(b)
-			st.add_index(b + SEG)
-			st.add_index(a + SEG)
-	var m := st.commit()
-	if mat:
-		m.surface_set_material(0, mat)
-	return m
 
 
 ## --road --check / --check, parked in town: the station is there with both pumps; the wagon set beside pump A (heading

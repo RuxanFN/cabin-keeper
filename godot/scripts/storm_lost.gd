@@ -94,7 +94,7 @@ func _process(dt: float) -> void:
 func _pick() -> void:
 	GameState.n["stormLost"] = Lost.WAIT
 	var plain: Array = mgr.guests.filter(func(g): return g.state == "none" and not g.approach and not g.data.get("isStory", false) \
-		and not g.data.has("partner") and not g.data.has("group") and is_finite(g.knock_at))
+		and not g.data.has("partner") and not g.data.has("wish") and not g.data.has("group") and is_finite(g.knock_at))
 	if mgr.guests.size() > 1 and not plain.is_empty():
 		who = plain.back()
 	else:

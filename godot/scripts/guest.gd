@@ -62,6 +62,7 @@ var bad: Array = []
 var talked := false
 var talked_pref := false
 var arrive_snow := 0.0
+var comp_t := 0.0              ## s you have sat quietly by them (GoldenGuest)
 var cat_t := 0.0
 var wait_needs := false
 var queue: Array = []         ## given and not begun yet, in the order you gave it: {k: meal, plate, mug or cookie, ...}
@@ -1199,7 +1200,7 @@ func tick(dt: float, t: float) -> void:
 
 
 ## How somebody knocks, by their nature: the sound, and when its raps land, s. The arm comes up, raps with them, and goes down again.
-const KNOCKS := {"knock_shy": [0.0, 0.42], "knock_loud": [0.0, 0.33], "knock_tune": [0.0, 0.21, 0.43, 0.63, 0.87]}
+const KNOCKS := {"knock_shy": [0.0, 0.42], "knock_loud": [0.0, 0.33], "knock_tune": [0.0, 0.21, 0.43, 0.63, 0.87], "gold_knock": [0.0, 0.60]}
 const KNOCK_FIRST := 0.3
 var _knock := "knock_loud"
 
@@ -1214,9 +1215,11 @@ func _knocking(dt: float) -> void:
 		next_knock = 8.0
 		var mood := String(data.get("trait", ""))
 		_knock = "knock_shy" if mood in ["shy", "sleepy", "worrier"] else ("knock_tune" if mood in ["cheerful", "chatty", "curious"] else "knock_loud")
+		if data.get("gold", false):
+			_knock = "gold_knock"
 		knock_anim = _knock_len()
 		_knock_sounded = false
-		mgr.toast("Someone is knocking at the door.")
+		mgr.toast("Gold light is coming in round the door." if data.get("gold", false) else "Someone is knocking at the door.")
 	if knock_anim > 0.0:
 		knock_anim -= dt
 		var t := _knock_len() - knock_anim
@@ -1226,7 +1229,11 @@ func _knocking(dt: float) -> void:
 			rap = maxf(rap, 1.0 - absf(t - KNOCK_FIRST - at) / 0.07)
 		if t >= KNOCK_FIRST and not _knock_sounded:
 			_knock_sounded = true
-			Sfx.play(_knock, mgr.to_global(Vector3(2.0, 1.4, 2.8 if mgr.player_inside() else 3.4)), 1.5, 1.0, "SFX", 9.0)   # the door itself sounds, on your side of it: from the porch it came through the wall, too soft to notice
+			if _knock == "gold_knock" and not Sfx.index.has(_knock):   # until it is recorded: a shy knock, slow and deep, with a shimmer over it
+				Sfx.play("knock_shy", global_position, 1.0, 0.8)
+				Sfx.play("sparkle", global_position, 0.8, 0.8)
+			else:
+				Sfx.play(_knock, mgr.to_global(Vector3(2.0, 1.4, 2.8 if mgr.player_inside() else 3.4)), 1.5, 1.0, "SFX", 9.0)   # the door itself sounds, on your side of it: from the porch it came through the wall, too soft to notice
 		arms[1].rotation = Vector3(-0.95 * raise, 0.0, -arm_hang + 0.12 * raise)
 		elbows[1].rotation.x = lerpf(-0.15, -1.3, raise) + rap * 0.45 * raise   # the forearm snaps at the door
 		if knock_anim <= 0.0:
@@ -1301,7 +1308,7 @@ func update_needs(dt: float, t: float) -> void:
 			rate *= 0.5
 		if GameState.settings.get("gentle", false):
 			rate *= GENTLE
-		if mgr.frozen or GameState.n.get("clockHeld", false):
+		if mgr.frozen or GameState.n.get("clockHeld", false) or loo != null and loo.has("show"):   # nor while they watch the fireworks
 			rate = 0.0   # nobody runs out of patience while you talk to someone or learn
 		needs[k].t -= dt * rate
 		if needs[k].t <= 0.0:
@@ -1438,6 +1445,7 @@ func receive(kind: String, dish = null) -> bool:
 	fed_at = mgr.now
 	GameState.g.served = int(GameState.g.get("served", 0)) + 1
 	need_done("food", true)
+	GoldenGuest.tasted(self)
 	treat_tip += int(d.get("tip", 0))
 	if d.get("sweet", false):
 		need_done("sweet", true)

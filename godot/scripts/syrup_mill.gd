@@ -79,12 +79,7 @@ func _glaze(mi: MeshInstance3D) -> void:
 	for i in mi.mesh.get_surface_count():
 		var m := mi.mesh.surface_get_material(i) as BaseMaterial3D
 		if m and m.resource_name.begins_with("ClearGlass"):   # as shop.gd's panes
-			var g := m.duplicate() as BaseMaterial3D
-			g.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			g.albedo_color.a = 0.14
-			g.roughness = 0.05
-			g.metallic_specular = 0.9
-			mi.set_surface_override_material(i, g)
+			mi.set_surface_override_material(i, Reflections.glass(m))
 			if mi.mesh.get_surface_count() == 1:
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 

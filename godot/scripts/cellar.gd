@@ -289,6 +289,7 @@ func _build_room() -> void:
 		o.light_energy = d[1]
 		o.omni_range = d[2]
 		o.shadow_enabled = d[3]
+		Hands.lamp_light(o)
 		o.position = d[0] + Vector3(0, 0.10, 0)
 		room.add_child(o)
 		_lamps.append([o, d[1]])

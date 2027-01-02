@@ -226,6 +226,12 @@ func _car_at():
 	return inn.to_local(c.global_position) + Vector3.UP * 2.1 if c and not driving() else null
 
 
+## The truck while she will not start: her hood, or null if she has not been tried yet.
+func hood_at():
+	var c := get_tree().get_first_node_in_group("player_car") as Node3D
+	return inn.to_local(c.to_global(Vector3(0, 1.75, -1.5))) if c and "trip" in c and c.trip.stalled else null
+
+
 func driving() -> bool:
 	var c := get_tree().get_first_node_in_group("player_car")
 	return c != null and "driving" in c and bool(c.driving)

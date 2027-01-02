@@ -61,7 +61,7 @@ static func tool_held(tree: SceneTree) -> bool:
 
 
 ## What you do with a tool or your hands, by a prompt's first word: these show the left mouse button. So does every "Hold E:".
-const WORK := ["add", "boil", "break", "cast", "chip", "chop", "cook", "crack", "cut", "dig", "grind", "ice", "knead", "load", "make", "pick", "place", "pour", "put", "scrub", "stack", "stir", "take", "throw"]
+const WORK := ["add", "boil", "break", "cast", "chip", "chop", "cook", "crack", "cut", "dig", "grind", "ice", "knead", "load", "make", "pick", "place", "pour", "put", "rev", "scrub", "stack", "stir", "take", "throw"]
 
 ## The key cap a prompt shows (Christian, 2027-01-01): the left button for work and for whatever you pick up or put somewhere, the key for the rest. Both always work;
 ## `click` false is the driver's seat, where the left button does something else.

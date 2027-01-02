@@ -54,6 +54,7 @@ func _init(the_inn: Node3D = null, auto := true) -> void:
 	add_child(convo)
 	story = Story.new(self)
 	add_child(story)
+	add_child(GoldenGuest.new(self))
 
 
 func _ready() -> void:
@@ -340,6 +341,8 @@ func make_needs(data: Dictionary) -> Dictionary:
 		list.append("cocoa")
 	if data.get("homesick", false) or data.get("sweetTooth", false):
 		list = ["food", "sweet"]
+	if data.has("wish"):   # the golden guest: supper, and one odd thing (golden_guest.gd)
+		list = ["food", data.wish]
 	var needs := {}
 	for k in list:
 		var p: float = D.NEEDS[k].patience * (1.25 if data.get("isStory", false) else 1.0) * (0.7 if data.get("impatient", false) else 1.0) * (1.1 if GameState.g.gifts.get("bell", false) else 1.0)
@@ -351,7 +354,7 @@ func make_needs(data: Dictionary) -> Dictionary:
 	# a food they cannot eat: only when there is a choice of recipes, and never their favourite
 	var avoid = null
 	var open_r := unlocked_recipes()
-	if night >= 4 and open_r.size() >= 2 and randf() < 0.3:
+	if night >= 4 and open_r.size() >= 2 and not data.has("wish") and randf() < 0.3:
 		var ok: Array = D.AVOID.filter(func(a): return not a.dishes.has(data.likes) and open_r.any(func(d): return a.dishes.has(d)) and open_r.any(func(d): return not a.dishes.has(d)))
 		if not ok.is_empty():
 			avoid = ok.pick_random()
@@ -404,6 +407,9 @@ func _pick_guests() -> Array:
 		list = [StoryNights.tilly()]
 		want = 1
 	story.start_list(list, seats)   # the traveler's partner; on the solstice or a reunion, friends come back
+	if list.is_empty() and not story.reunion() and n != FINAL_NIGHT and GoldenGuest.due(n, randf()):
+		list.append(GoldenGuest.come(n))
+		_used[list[0].look.tripo] = true
 	# a familiar face: one of the mountain's residents drops in, never the same one two nights running (1.0 resetGuests)
 	if n >= 3 and not story.reunion() and list.size() < want and randf() < (0.55 if n >= 8 else 0.4):
 		var seen: Dictionary = GameState.g.get("metNight", {})
@@ -565,7 +571,7 @@ func let_in() -> void:
 ## 1.0 needLines(): what they ask for.
 func need_lines(g: Guest) -> Array:
 	var out := []
-	if g.data.has("pref") and not g.talked_pref:
+	if g.data.has("pref") and not g.talked_pref and not g.data.has("wish"):   # the golden guest's odd wish comes first
 		g.talked_pref = true
 		out.append(_pick_line(D.PREF[g.data.pref].ask) + ("" if pref_met(g) else " Oh well. This seat is fine too."))
 	for k in g.needs:

@@ -258,3 +258,30 @@ static func sparks(amount: int, life: float, half: Vector2, rise: float, burst :
 	p.explosiveness = 0.92 if burst else 0.0
 	p.randomness = 0.8
 	return p
+
+
+## A round hose or wire `r` thick along `pts`.
+static func tube(pts: PackedVector3Array, r: float, mat: Material) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const SEG := 8
+	for i in pts.size():
+		var t := (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]).normalized()
+		var n := t.cross(Vector3.UP)
+		n = (n if n.length() > 0.01 else t.cross(Vector3.RIGHT)).normalized()
+		var bn := t.cross(n)
+		for k in SEG:
+			var a := TAU * k / SEG
+			var d := n * cos(a) + bn * sin(a)
+			st.set_normal(d)
+			st.add_vertex(pts[i] + d * r)
+	for i in pts.size() - 1:
+		for k in SEG:
+			var a := i * SEG + k
+			var b := i * SEG + (k + 1) % SEG
+			for v in [a, a + SEG, b, b, a + SEG, b + SEG]:   # clockwise from outside: the other way round it showed its dark inside
+				st.add_index(v)
+	var m := st.commit()
+	if mat:
+		m.surface_set_material(0, mat)
+	return m

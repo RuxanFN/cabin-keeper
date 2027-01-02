@@ -120,6 +120,16 @@ func open_book() -> void:
 	GameState.g.get_or_add("learned", {})["notebook"] = true
 
 
+## Raised with a page of this kind before you.
+func open_at(kind: String) -> void:
+	var pages := NbContent.book_pages()
+	for i in pages.size():
+		if pages[i].kind == kind and not open and not busy():
+			spread = i / 2
+			open_book()
+			return
+
+
 func close() -> void:
 	if not open:
 		return
@@ -420,6 +430,16 @@ func sell_fish(key: String) -> void:
 	_sig = 0
 
 
+## The flag on the map, and with it the car's minimap, to a place on a quest's page; a second click takes it down.
+func lead_to(place: String) -> void:
+	if GameState.g.get("route", {}).get("name", "") == place:
+		GameState.g.route = {}
+		Sfx.play("page_down")
+	else:
+		DriveMap.head_for(DriveMap.of(get_tree()).named(place))
+		Sfx.play("flip")
+
+
 ## Two clicks take a picture out of the Album; its file stays in the photo folder.
 func drop_photo(file: String) -> void:
 	var key := "photo " + file
@@ -437,6 +457,10 @@ func portrait(r: Dictionary) -> Texture2D:
 	if r.get("animal", "") != "":
 		return portraits.get_tex(key, "animal", r)
 	return portraits.get_tex(key, "person", r)
+
+
+func part_portrait(key: String) -> Texture2D:
+	return portraits.get_tex("part_" + key, "part", {"key": key})
 
 
 func fish_portrait(key: String) -> Texture2D:
@@ -549,7 +573,7 @@ func _tick_and_repaint(now: float) -> void:
 	var sig := hash([spread, lists, GameState.n.get("nbNotes") if pl.kind == "notes" else null,
 		gl.map(func(x): return [x.state, x.pending()]) if pl.tab == 1 else null,
 		GameState.n.get("nbTicks"), g.pantry, GameState.n.get("fishStock"), g.get("fishBag"), g.get("fish"), g.get("quests"), g.get("logbook"), g.get("photos"),
-		_sell_arm, pages.size(), g.get("night")])
+		[SkiHill.book(), g.get("route"), DriveMap.of(get_tree()) != null] if pl.tab == 4 else null, _sell_arm, pages.size(), g.get("night")])
 	if sig != _sig or (animating and now - _draw_t > 33.0):
 		_sig = sig
 		_draw_t = now

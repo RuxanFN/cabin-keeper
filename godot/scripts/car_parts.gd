@@ -33,6 +33,8 @@ const WET_FOR := 9.0             ## s a swept band stays wet (a streaky film, th
 const SCRAPE_DB := Vector2(-16.0, -11.0)   ## the wipers' scrape over clean glass and over deep snow: under the engine, never over it (Kevin, 2026-12-21)
 const CLUNK_DB := -15.0
 const CARGO_MAX := 2
+const BAY := ["Engine*", "AirLid", "Fan", "Lead*", "BattClamp"]   ## build_clay_engine.py
+const FAN := 24.0                ## rad/s at idle: faster, and the frames make it look still
 const PLATE_W := 0.36            ## m of plate the name may fill
 const PLATE_H := 0.07
 const NAME_MAX := 10
@@ -42,6 +44,9 @@ var car: VehicleBody3D
 var model: Node3D
 var hood: Node3D
 var hood_open := false
+var fan_v := 0.0                 ## rad/s the engine's fan turns
+var _fan: Node3D
+var _bay: Array = []             ## the engine's pieces
 var hood_rest := 0.0            ## rad the shut hood sits at: a wrecked nose leaves it ajar (car_dents.gd)
 var glass_snow := 0.0            ## mean depth on the panes outside the wiper fans (measured, read only)
 var fresh := 0.0                 ## mean depth inside the fans (measured): the wipers start above WIPE_AT
@@ -71,6 +76,10 @@ func _ready() -> void:
 	car = get_parent()
 	model = car.get_node("Model")
 	hood = model.find_child("Hood")
+	_fan = model.find_child("Fan")
+	for n in BAY:
+		_bay.append_array(model.find_children(n, "MeshInstance3D"))
+	_bay_shade()
 	_slot = model.find_child("CargoSlot")
 	var front := [["WiperL", -1.0, FRONT_SPAN], ["WiperR", -1.0, FAR_SPAN]]
 	for w in front:
@@ -626,7 +635,7 @@ func _throw(spd: float) -> void:
 # --- hood -------------------------------------------------------------------------------------------------------
 
 func _hood_label() -> String:
-	if car.driving or GameState.ui_open:
+	if car.driving or GameState.ui_open or car.trip and car.trip.fix.on:
 		return ""
 	var t: String = car.trip.hood_label() if car.trip else ""
 	if t != "":
@@ -648,23 +657,35 @@ func set_hood(open: bool, instant := false) -> void:
 	if hood == null or open == hood_open:
 		return
 	hood_open = open
+	_bay_shade()
 	if instant:
 		hood.rotation.x = HOOD_OPEN if open else hood_rest
 		return
 	var tw := create_tween()
 	tw.tween_property(hood, "rotation:x", HOOD_OPEN if open else hood_rest, HOOD_TIME * (1.0 if open else 0.6)) \
 		.set_trans(Tween.TRANS_SINE if open else Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT if open else Tween.EASE_IN)
-	var snd := AudioStreamPlayer3D.new()   # the recorded latch and lift, or the slam as she lands
+	if open:
+		hood_sound(true)
+	else:
+		tw.tween_callback(hood_sound.bind(false))
+
+
+## The recorded latch and lift, or the slam as she lands.
+func hood_sound(open: bool) -> void:
+	var snd := AudioStreamPlayer3D.new()
 	snd.stream = load("res://assets/sfx/car/" + ("hood_open.wav" if open else "hood_close.wav"))
 	snd.bus = "SFX"
 	snd.unit_size = 6.0
 	snd.volume_db = -3.0 if open else -1.0
 	snd.finished.connect(snd.queue_free)
 	hood.add_child(snd)
-	if open:
-		snd.play()
-	else:
-		tw.tween_callback(snd.play)
+	snd.play()
+
+
+## The engine is all in the shade of a shut hood: its own shadows are only drawn while you can see them.
+func _bay_shade() -> void:
+	for m: MeshInstance3D in _bay:
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if hood_open else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func rest_hood(a: float) -> void:
@@ -861,6 +882,9 @@ class Late extends Node:   ## the last thing in the frame
 
 func _process(dt: float) -> void:
 	_wipe(dt)
+	fan_v = move_toward(fan_v, FAN * (1.0 + car.rpm) if car._engine_on > 0.3 else 0.0, dt * 9.0)
+	if fan_v > 0.0:
+		_fan.rotate_object_local(Vector3.FORWARD, fan_v * dt)
 	_light_t -= dt
 	if car.driving and _light_t <= 0.0 and not car.lamps.manual:   # dusk can fall on the drive (until you switch them yourself, F)
 		_light_t = 1.0

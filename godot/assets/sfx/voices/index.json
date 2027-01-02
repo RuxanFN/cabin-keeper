@@ -708,7 +708,7 @@
   "taxi_driver",
   1.32,
   "m"
-  ],
+ ],
  "Beryl Ashdown": [
   "ottilie",
   1.28,
@@ -728,7 +728,7 @@
   "nadia",
   1.28,
   "f"
-  ],
+ ],
  "Amos Fenn": [
   "henrik",
   1.32,
@@ -743,7 +743,7 @@
   "ravi",
   1.32,
   "m"
-  ],
+ ],
  "Clementine Rook": [
   "clementine",
   1.28,
@@ -818,5 +818,30 @@
   "wilhelmina",
   1.28,
   "f"
+ ],
+ "Poppy Vane": [
+  "hattie",
+  1.28,
+  "f"
+ ],
+ "Solveig Dahl": [
+  "maren",
+  1.28,
+  "f"
+ ],
+ "Duchess Odalys": [
+  "maren",
+  1.1,
+  "f"
+ ],
+ "Maestro Bellamy": [
+  "cyril",
+  1.1,
+  "m"
+ ],
+ "Chef Fontaine": [
+  "benedikt",
+  1.5,
+  "m"
  ]
 }

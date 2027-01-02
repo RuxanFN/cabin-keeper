@@ -104,6 +104,7 @@ func _read(road: Node3D) -> void:
 		_place(lots[key], out.call([MapSites.at(key).x, MapSites.at(key).y]))
 	_place("Fishing Village", line.call([road.lane_path[-1]])[0], out.call([114, 166]))
 	_place("High Pass", line.call([road.pass_path[-1]])[0], out.call([-181, 294]))
+	_place("Husky Kennel", out.call([SledTrails.YARD.x - 8.0, SledTrails.YARD.y]))
 	_place("Lookout", out.call([37, 184]))
 	_place("Lookout Tower", out.call([-188, 337]))
 	_place("Farm", out.call([105, 447]))
@@ -193,6 +194,19 @@ static func length(P: PackedVector2Array) -> float:
 	for i in P.size() - 1:
 		s += P[i].distance_to(P[i + 1])
 	return s
+
+
+## Plants the flag at a place (one of `places`, or what `pick` gave).
+static func head_for(p: Dictionary) -> void:
+	GameState.g.route = flag(p)
+
+
+## The place called that; {} for none.
+func named(name: String) -> Dictionary:
+	for p in places:
+		if p.name == name:
+			return p
+	return {}
 
 
 ## What is under a spot on the sheet: {name, at, uv}. A place by its picture or its printed name; else the road there, or the very spot, with no name.

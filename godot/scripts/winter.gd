@@ -24,7 +24,6 @@ const STAGES := [         ## [night, note, [[model, at, yaw, scale, stands on th
 	[21, "It's the longest night.", []],
 ]
 
-const STAR := Vector3(-2.3, 4.84, 0.0)   ## on the ridge; its pole goes a little way into the roof
 
 var night := -1
 var _inn: Node3D
@@ -82,19 +81,6 @@ func _ready() -> void:
 			n.owner = null
 			if p[4]:
 				OutsideProps.settle(n, 0.03)
-	var star := lib.find_child("Sol_star", true, false).duplicate() as MeshInstance3D   # the cabin's last name (Rank) brings it
-	star.name = "Star"
-	star.transform = Transform3D(Basis.from_scale(Vector3.ONE * 1.9), STAR)
-	add_child(star)
-	star.owner = null
-	for m in star.mesh.get_surface_count():
-		var mat := star.mesh.surface_get_material(m) as StandardMaterial3D
-		if mat.resource_name == "SolBulb":
-			mat = mat.duplicate()   # the candles share it
-			mat.emission_energy_multiplier = 9.0
-			star.set_surface_override_material(m, mat)
-	_light(star)
-	Rank.own(star, 7)
 	lib.free()
 	var lantern: MeshInstance3D = _lanterns(true)[0]
 	for m in lantern.mesh.get_surface_count():   # the candle shines through its ice, and through the spruce
@@ -110,17 +96,6 @@ func _ready() -> void:
 		mat.emission = mat.albedo_color
 		mat.emission_energy_multiplier = 0.10 if mat.resource_name == "OutSnow" else 0.22
 	refresh()
-
-
-## Real light only from the star.
-func _light(n: Node3D) -> void:
-	var l := OmniLight3D.new()
-	l.light_color = Color("FFB765")
-	l.omni_range = 8.0
-	l.omni_attenuation = 1.6
-	l.light_energy = 3.5 * NightSky.I2E
-	l.position = Vector3(0, 1.1, 0.5)
-	n.add_child(l)
 
 
 ## The night may change with the inn standing (Good morning): look now and then.

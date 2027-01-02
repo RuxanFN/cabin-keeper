@@ -13,7 +13,7 @@ const SLIDERS := {   ## key: [label, min, max, step, kind]
 	"menu_vol": ["Menu sounds", 0.0, 1.0, 0.05, "pct"],
 	"fov": ["Field of view", 55.0, 95.0, 1.0, "deg"], "bob": ["Head bob", 0.0, 1.0, 0.1, "pct"], "snow": ["Snowfall", 0.25, 1.5, 0.05, "pct"],
 	"sens": ["Mouse speed", 0.3, 2.5, 0.05, "pct"], "stick": ["Stick speed", 0.3, 2.5, 0.05, "pct"], "gfx": ["Quality", 0.0, 2.0, 1.0, "q"],
-	"hud": ["HUD size", 1.0, 2.0, 0.5, "pct"], "bright": ["Brightness", 0.7, 1.4, 0.05, "pct"], "fps": ["Frame cap", 0.0, 4.0, 1.0, "fps"],
+	"hud": ["HUD size", 0.5, 2.0, 0.5, "pct"], "bright": ["Brightness", 0.7, 1.4, 0.05, "pct"], "fps": ["Frame cap", 0.0, 4.0, 1.0, "fps"],
 	"q_scale": ["Render scale", 0.5, 1.0, 0.05, "pct"],   # the Quality.ITEMS rows are added in _def()
 }
 const TABS := [["audio", "Audio", ["master_vol", "music", "amb", "sfx", "menu_vol"]], ["display", "Display", ["#res", "#full", "#text", "hud", "#vsync", "#fpsshow", "fps", "bright", "fov", "#calm", "bob"]],

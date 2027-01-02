@@ -56,6 +56,8 @@ const MOMENT_SONGS := {
 const MOMENT_WAIT := 8.0   ## s a new moment lasts before the song changes for it ...
 const SONG_LEAST := 40.0   ## ... and s the song before it gets
 var _titles := RECORDS.keys()
+var _menu_songs := []
+var menu_track := -1   ## which of menu_songs() the menu is at
 const BUSES := ["Music", "Ambience", "SFX", "Voice", "UI"]
 const HEARTH := Vector3(0, 0.6, -2.6)   ## inn-local, where 1.0's fire distance is measured from
 const POOL := 12
@@ -114,7 +116,6 @@ const FOLEY := {
 	"throat": 1,
 	"murmur": 1,
 	"far_dog": 1,
-	"dawn_birds": 1,
 	"church_bell": 1,
 	"mattress": 1,
 	"chair_drag": 1,
@@ -155,6 +156,7 @@ var _beam_t := 30.0
 var _owl_t := 40.0
 var _call_t := 50.0
 var _fire_vol := 0.0
+var calm := 0.0        ## 0 to 1: the wind dies down while the night goes by (night_flow.gd)
 var _wind_vol := 0.0
 var _holds := {}                      ## name -> {p, vol, want, pitch}
 var played := {}                      ## name -> count, for the checks
@@ -376,6 +378,11 @@ func play(sound: String, pos = null, vol := 1.0, pitch := 1.0, bus := "SFX", siz
 		_sound(_cache[key], pos, vol, pitch * (1.0 if sound == "shop_bell" else randf_range(0.97, 1.03)), bus, size)
 
 
+## `sound` if it has been recorded, else the nearest one there is.
+func either(sound: String, other: String) -> String:
+	return sound if index.has(sound) else other
+
+
 ## Money came in: a handful of coins, or a shower of them, a step higher each time it keeps coming.
 func earn(amount: int) -> void:
 	var now := Time.get_ticks_msec()
@@ -580,6 +587,25 @@ func _outside() -> bool:
 
 func record_path(title: String) -> String:
 	return "res://assets/music/" + RECORDS[title]
+
+
+## The menu's music: the whole soundtrack, shuffled once each launch, and never opening with the same song as the launch before.
+func menu_songs() -> Array:
+	if _menu_songs.is_empty():
+		_menu_songs = RECORDS.keys()
+		_menu_songs.shuffle()
+		if _menu_songs[0] == GameState.settings.menu_song:
+			_menu_songs.push_back(_menu_songs.pop_front())
+		GameState.settings.menu_song = _menu_songs[0]
+		GameState.save_settings()
+	return _menu_songs
+
+
+## Plays the menu's next song on `m`; after the last, the first again.
+func next_menu_song(m: AudioStreamPlayer) -> void:
+	menu_track = (menu_track + 1) % menu_songs().size()
+	m.stream = load(record_path(menu_songs()[menu_track]))
+	m.play()
 
 
 ## The gramophone (vinyl.gd) plays this one, once; then the night's own music comes back.
@@ -849,7 +875,7 @@ func _process(dt: float) -> void:
 	var s: float = _late("fire").storm()
 	var ev: String = n.get("event", "")
 	# the wind bed: 1.0's windGain target
-	var wt := (0.08 + s * 0.2) * (1.5 if open else 0.5) * (1.35 + 0.9 * SkyLook.squall if ev == "blizzard" else 1.35 if ev == "wind" else (0.55 if ev == "fog" else (0.7 if ev == "clear" else 1.0)))
+	var wt := (0.08 + s * 0.2) * (1.5 if open else 0.5) * (1.35 + 0.9 * SkyLook.squall if ev == "blizzard" else 1.35 if ev == "wind" else (0.55 if ev == "fog" else (0.7 if ev == "clear" else 1.0))) * (1.0 - calm)
 	_wind_vol = lerpf(_wind_vol, wt, 1.0 - exp(-dt / 0.4))
 	# the fire bed: fire * 1/(1 + distance * .45), muffled to .3 outdoors
 	var fv := 0.0

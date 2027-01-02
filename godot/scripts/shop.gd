@@ -59,6 +59,8 @@ const EAST := {
 		{"id": "lost", "name": "Look through the lost and found", "price": 0, "drink": "lost", "line": "Eleven left mittens and a trombone. Quiet week."},
 	],
 	"fire": [
+		{"id": "rocket", "name": "Firework rocket", "price": 8, "rockets": 1},   # they sell them for a new hose: fireworks.gd
+		{"id": "rockets", "name": "Box of six rockets", "price": 40, "rockets": 6},
 		{"id": "chili", "name": "Bowl of station chili", "price": 1, "food": true, "line": "Hot enough to need a fire crew. Handy, that."},
 		{"id": "engine", "name": "Admire the engine", "price": 0, "drink": "engine", "line": "Polished so bright I can see my hat in it."},
 	],
@@ -74,7 +76,7 @@ const EAST := {
 		{"id": "magazine", "name": "Read an old magazine", "price": 0, "drink": "magazine", "line": "Ten Tips for a Perfect Snowman. It's from eleven winters ago. Still sound."},
 	],
 }
-const PROMPTS := {"pets": "E: ask", "police": "E: ask", "fire": "E: look",
+const PROMPTS := {"pets": "E: ask", "police": "E: ask", "fire": "E: ask",
 	"music": "E: ask", "doctor": "E: talk"}
 
 ## Dressing meshes nobody walks into (static_collision.gd build() skips names starting with these): their hulls slowed the
@@ -134,18 +136,15 @@ func _ready() -> void:
 	if kind == "grocery":
 		cart = ShopBasket.new()
 		add_child(cart)
+	if kind == "pets":
+		add_child(PetShop.new(self))
 	if sign:
 		sign.set_meta("moves", true)   # it turns over at closing time (StaticBatch)
 	for mi in $Model.find_children("*", "MeshInstance3D", true, false):   # real windows: you see the street from inside and in from out
 		for i in mi.mesh.get_surface_count():
 			var m := mi.get_active_material(i) as BaseMaterial3D
 			if m and m.resource_name.begins_with("ClearGlass"):
-				var g := m.duplicate() as BaseMaterial3D
-				g.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-				g.albedo_color.a = 0.14
-				g.roughness = 0.05
-				g.metallic_specular = 0.9
-				mi.set_surface_override_material(i, g)
+				mi.set_surface_override_material(i, Reflections.glass(m))
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	super()
 

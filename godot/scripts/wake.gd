@@ -6,7 +6,7 @@ extends WakeState
 ## comes back as it was after the last finished one. Every other night, and in an old save, `on()` is false and nothing here is there.
 ## The list on the screen is tutorial.gd's; the shopping is shop_basket.gd's.
 
-const JOBS := ["hello", "fire", "swept", "shoveled", "envelope", "keys", "bought", "stocked", "cooked", "open"]
+const JOBS := ["hello", "fire", "swept", "shoveled", "envelope", "keys", "engine", "bought", "stocked", "cooked", "open"]
 const SHOVELED := 0.7                               ## how much of the porch and of the path has to be clear
 const COINS := 20                                   ## Ada's loose change, one by one on the shelf: exactly the four groceries
 const LOG_AT := Vector3(1.50, 0.07, -1.88)          ## the last log, on the floor by the hearth
@@ -109,7 +109,7 @@ func begin() -> void:
 		return
 	if not g.wake.get("begun", false):
 		if int(g.tutStep) > 0:   # a save from the middle of the old tutorial: its pantry is full and its fire was lit
-			g.wake = {"begun": true, "hello": int(g.tutStep) > 2, "fire": true, "swept": true, "shoveled": true, "keys": true, "envelope": true, "bought": true, "stocked": true, "cooked": int(g.tutStep) > 6}
+			g.wake = {"begun": true, "hello": int(g.tutStep) > 2, "fire": true, "swept": true, "shoveled": true, "keys": true, "envelope": true, "engine": true, "bought": true, "stocked": true, "cooked": int(g.tutStep) > 6}
 			g.tutStep = 1
 		else:
 			g.wake = {"begun": true}
@@ -117,6 +117,7 @@ func begin() -> void:
 			g.shelves = []
 	if did("bought"):   # shopped before there were keys to take
 		g.wake.keys = true
+		g.wake.engine = true
 	_build()
 
 
@@ -207,6 +208,12 @@ func do_for_you(job: String) -> void:
 			if keys:
 				keys.queue_free()
 				keys = null
+		"engine":
+			var car := get_tree().get_first_node_in_group("player_car")
+			if car and "trip" in car and car.trip.stalled:
+				car.trip.fix.stop()
+				car.trip.fix.put_back()
+				car.trip._stall_over()
 		"envelope":
 			if not did("envelope"):
 				g.coins = int(g.coins) + COINS
@@ -214,7 +221,7 @@ func do_for_you(job: String) -> void:
 					money.queue_free()
 					money = null
 		"bought":
-			for j in ["envelope", "keys"]:   # her coins to pay with, and the way there
+			for j in ["envelope", "keys", "engine"]:   # her coins to pay with, and the way there
 				if not did(j):
 					do_for_you(j)
 			if not did("bought"):

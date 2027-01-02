@@ -1,6 +1,6 @@
 """
 The keeper's fold-out tourist map (scripts/tourist_map.gd): python tools/bake_tourist_map.py <sprites> [out dir], from godot/ (Pillow, numpy).
-One picture in the manner of a screen print: a dozen flat inks, no outlines, dense little pines, cream lanes, lettering by hand.
+One picture in the manner of a screen print: a dozen flat inks, no outlines, dense little pines, the valley's own cliffs, cream roads, white lanes where the snow lies, lettering by hand.
 Everything stands where it does in the game, all of it at one scale (at()): never place anything by eye. The buildings alone are drawn
 half as big again as they are, or a house would be a speck.
 The roads and the lake outside town are the game's own too, from assets/models/mountain_road.glb, blender/build_road.py and sledcourse.json.
@@ -144,6 +144,29 @@ brush([(fx, fy - 32), (fx, fy + 30)], 25, BLUE, .05)
 for i in range(4): brush([(fx - 8 + i * 5, fy - 33 + i % 2 * 5), (fx - 8 + i * 5, fy + 26 + i % 3 * 4)], 3.5, WHITE, .3)   # the falls
 for i in range(7): blot(fx - 16 + i * 5, fy + 31 + i % 3 * 3, 15, 9, WHITE)
 
+# ================================================================ the cliffs: the game's own rock seen from above, each face in the print's ink (blender/build_minimap_land.py; no mountains: Kevin, 2027-01-01)
+def stone():
+    """The rock's faces in the world: corners, and whether each lies under snow."""
+    b = open("assets/models/minimap_land.glb", "rb").read(); n = int.from_bytes(b[12:16], "little"); J = json.loads(b[20:20 + n]); raw = b[28 + n:]; kind = {5123: "<u2", 5125: "<u4", 5126: "<f4", 5121: "u1"}; T, C = [], []
+    def read(i, wide):
+        a = J["accessors"][i]; v = J["bufferViews"][a["bufferView"]]; t = np.dtype(kind[a["componentType"]]); step = v.get("byteStride", t.itemsize * wide); at_ = v.get("byteOffset", 0) + a.get("byteOffset", 0)
+        return np.ndarray((a["count"], wide), t, raw, at_, (step, t.itemsize))
+    for q in J["nodes"]:
+        if not q["name"].startswith("rock"): continue
+        for p in J["meshes"][q["mesh"]]["primitives"]:
+            ix = read(p["indices"], 1).ravel(); c = p["attributes"]["COLOR_0"]; T.append(read(p["attributes"]["POSITION"], 3)[ix].reshape(-1, 3, 3)); C.append(read(c, {"VEC3": 3, "VEC4": 4}[J["accessors"][c]["type"]])[ix][::3, :3].astype(float))
+    T, C = np.concatenate(T), np.concatenate(C); return T, C / C.max()
+
+
+ROCK, ROCK_INK = stone(); rocks = Image.new("1", (W, H)); rq = ImageDraw.Draw(rocks); up_ = np.cross(ROCK[:, 1] - ROCK[:, 0], ROCK[:, 2] - ROCK[:, 0]); up_ /= np.maximum(np.linalg.norm(up_, axis=1, keepdims=True), 1e-9); up_ *= np.where(up_[:, 1:2] < 0, -1, 1)
+STONES = ["#C9C6DA", "#A9A7BE", "#8E8CAC", "#6F6E9E"]; tone = ROCK_INK.mean(1); cut_ = np.percentile(tone[tone < .8], [30, 70]); sheet = [[at(v[0], v[2]) for v in t] for t in ROCK]
+for P in sheet: rq.polygon([(x + 3, y + 5) for x, y in P], fill=1)
+rim = np.array(rocks.filter(ImageFilter.MaxFilter(5)).resize((W * S, H * S))); g.paste(Image.new("RGB", g.size, BLUE), (0, 0), Image.fromarray(rim))   # what it shades
+for i in np.argsort(ROCK[:, :, 1].mean(1)):   # the high over the low; lit from the sheet's top left, as the houses are
+    shade = up_[i] @ np.array([.55, .55, -.62]); k = int(np.searchsorted(-cut_[::-1], -tone[i])) + (shade < .30) + (shade < -.05) - (shade > .72)
+    P = sheet[i]; d.polygon(sc(P), fill=WHITE if tone[i] > .8 else STONES[min(max(k, 0), 3)]); rq.polygon(P, fill=1)
+bare = rocks.filter(ImageFilter.MaxFilter(9))   # where no pine grows
+
 # ================================================================ the lanes
 road = {k: town(plan[k].P) for k in ("MAIN", "MAPLE", "FALLS", "CHURCH", "LAKE", "SHORE", "RING", "LOOP", "EMAIN", "CEDAR", "CRES", "CROSS", "MILL", "QUARRY", "LANE_S", "PINE", "BULB_M", "BULB_H")}
 square = road.pop("RING")
@@ -157,11 +180,16 @@ for k, P in lanes.items(): brush(P, 14 if k == "village" else 16, MINT3, .08, 2,
 for P in road.values(): brush(P, 15, MINT3, .06, 2, 2)
 brush(drive, 22, MINT3, .06, 2, 3); brush(street, 20, MINT3, .05, 2, 2); brush(square, 14, MINT3, .05, 2, 2)
 brush(run, 15, BLUE2, .1); brush(run, 11, ICE, .1); brush(run, 3, WHITE, .5)
-for k, P in lanes.items(): brush(P, 11 if k == "village" else 13, LANE, .1)
-brush(smooth([lanes["village"][-1], at(112, 184), at(114, 165), at(114, 144)]), 9, LANE, .1)   # the village's own street
+for k, P in lanes.items(): k == "village" or brush(P, 13, LANE, .1)
+def snowy(P, w):
+    """A lane that is never ploughed bare, as it is in the game: white between its blue banks, two wheel ruts down it."""
+    brush(P, w + 5, BLUE, .05, 1, 2); brush(P, w + 1, WHITE, .05); n = len(P)
+    for s in (-1, 1): brush([(x - s * w * .22 * (b[1] - a[1]) / (math.dist(a, b) or 1), y + s * w * .22 * (b[0] - a[0]) / (math.dist(a, b) or 1)) for (x, y), a, b in ((P[i], P[max(i - 1, 0)], P[min(i + 1, n - 1)]) for i in range(n))], 2.2, ICE, .2)
+snowy(smooth([lanes["village"][-1], at(112, 184), at(114, 165), at(114, 144)]), 9); snowy(lanes["village"], 12)   # the village's own street and the lane down to it
 brush(piste, 2.5, BLUE, .3, -3)   # one ski track down the groomed run
 for P in road.values(): brush(P, 12, LANE, .06)
-brush(drive, 19, LANE, .06); brush(street, 17, LANE, .05); brush(square, 11, LANE, .05)
+own = [at(0, 14)] + [p for p in drive[1:] if p[0] < at(0, 54)[0]] + [at(1.5, 54)]; snowy(own, 15)   # the cabin's lane, before the road proper
+brush([p for p in drive if p[0] >= at(0, 54)[0]], 19, LANE, .06); brush(street, 17, LANE, .05); brush(square, 11, LANE, .05)
 i = min(range(3, len(drive) - 3), key=lambda i: min(math.dist(drive[i], q) for q in creek)); (ax, ay), (bx, by), (x, y) = drive[i - 3], drive[i + 3], drive[i]; n = math.dist((ax, ay), (bx, by)); u, v = (bx - ax) / n, (by - ay) / n
 for q in (-11, 11): brush([(x - u * 12 - v * q, y - v * 12 + u * q), (x + u * 12 - v * q, y + v * 12 + u * q)], 4.5, "#8A5038")   # the timber bridge over the creek
 for P, col in ((street, "#8A5038"), (road["MAPLE"], RED)):   # the town's two bridges, where its roads meet the river
@@ -237,7 +265,7 @@ for _ in range(150000):
     x, y = R.uniform(112, 2288), R.uniform(112, 1400); h = R.triangular(22, 46, 33); cy = y - h * .4   # young ones to full grown
     edge = min(x - 104, 2296 - x, 1404 - y, y - 96) / 150
     if R.random() > (.97 if edge < 1 else .80 + .19 * math.sin(x * .011 + 1) * math.sin(y * .014)): continue
-    if any(a < x + 8 and x - 8 < c and b < y and y - h * .8 < e for a, b, c, e in rects) or inlake.getpixel((int(x), int(cy))) or inlake.getpixel((int(x), min(H - 1, int(y)))): continue
+    if any(a < x + 8 and x - 8 < c and b < y and y - h * .8 < e for a, b, c, e in rects) or inlake.getpixel((int(x), int(cy))) or inlake.getpixel((int(x), min(H - 1, int(y)))) or any(bare.getpixel((int(x + q * h * .25), min(H - 1, int(y - u * h)))) for q in (-1, 0, 1) for u in (0, .35, .7)): continue
     if any(abs(x - p[0]) < r + 4 and (math.hypot(x - p[0], cy - p[1]) < r or math.hypot(x - p[0], y - h * .8 - p[1]) < r * .66) for p, r in busy) or any(abs(x - a) < (h + e) * .30 and abs(y - b) < (h + e) * .19 for a, b, e in spots): continue
     if abs((x - GLADE[0]) / GLADE[2]) ** 3 + abs((y - GLADE[1]) / GLADE[3]) ** 3 < 1 + .16 * math.sin(x * .031) + .12 * math.sin(x * .013 + y * .02): continue
     if abs(x - fx) < 30 and fy - 50 < y < fy + 62: continue

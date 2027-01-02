@@ -58,35 +58,12 @@ static func _index(path_s: Array, s: float) -> int:
 
 ## A grid over the patch, each vertex dropped onto the road by a ray (a hair above it), so it lies on the camber.
 func _add(kind: String, at: Vector3, fwd: Vector3, right: Vector3, half: Vector2, sd: float) -> void:
-	var space := get_world_3d().direct_space_state
-	var nx := 8
-	var nz := 14
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var lift := 0.012 if kind == "ice" else (0.02 if kind == "slush" else 0.015)
-	var ok := 0
-	var verts := []
-	for j in nz + 1:
-		for i in nx + 1:
-			var u := float(i) / nx
-			var v := float(j) / nz
-			var p := at + right * (u * 2.0 - 1.0) * half.x + fwd * (v * 2.0 - 1.0) * half.y
-			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 3.0, p + Vector3.DOWN * 6.0, 1))
-			if hit:
-				p = hit.position + hit.normal * lift
-				ok += 1
-			verts.append([p - at, Vector2(u, v)])
-	if ok < (nx + 1) * (nz + 1) * 0.8:   # off the road's collider (the model moved): leave it out
+	var mesh := drape(get_world_3d().direct_space_state, at, fwd, right, half, lift)
+	if mesh == null:
 		return
-	for j in nz:
-		for i in nx:
-			var a := j * (nx + 1) + i
-			for t in [a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2]:
-				st.set_uv(verts[t][1])
-				st.add_vertex(verts[t][0])
-	st.generate_normals()
 	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
+	mi.mesh = mesh
 	mi.position = at
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var m := ShaderMaterial.new()
@@ -96,6 +73,36 @@ func _add(kind: String, at: Vector3, fwd: Vector3, right: Vector3, half: Vector2
 	mi.material_override = m
 	add_child(mi)
 	patches.append({"kind": kind, "at": at, "fwd": fwd, "right": right, "half": half, "mat": m, "wake": 0.0})
+
+
+## The sheet itself, round `at`. null where too little of it finds ground, or (`bumps` m) the ground is not one flat piece there.
+static func drape(space: PhysicsDirectSpaceState3D, at: Vector3, fwd: Vector3, right: Vector3, half: Vector2, lift: float, bumps := INF) -> ArrayMesh:
+	var nx := 8
+	var nz := 14
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ok := 0
+	var verts := []
+	for j in nz + 1:
+		for i in nx + 1:
+			var u := float(i) / nx
+			var v := float(j) / nz
+			var p := at + right * (u * 2.0 - 1.0) * half.x + fwd * (v * 2.0 - 1.0) * half.y
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 3.0, p + Vector3.DOWN * 6.0, 1))
+			if hit and absf(hit.position.y - at.y) < bumps:
+				p = hit.position + hit.normal * lift
+				ok += 1
+			verts.append([p - at, Vector2(u, v)])
+	if ok < (nx + 1) * (nz + 1) * (0.8 if bumps == INF else 1.0):   # off the road's collider (the model moved): leave it out
+		return null
+	for j in nz:
+		for i in nx:
+			var a := j * (nx + 1) + i
+			for t in [a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2]:
+				st.set_uv(verts[t][1])
+				st.add_vertex(verts[t][0])
+	st.generate_normals()
+	return st.commit()
 
 
 ## The kind of patch under a world point ("" for none), inside its ragged edge give or take.

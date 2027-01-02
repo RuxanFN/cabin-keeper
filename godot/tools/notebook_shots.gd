@@ -24,6 +24,7 @@ func _ready() -> void:
 	g["visitGifts"] = {NbCollection.SD.SHELF_ORDER[0]: 4, NbCollection.SD.SHELF_ORDER[1]: 5}
 	g["gifts"] = {"rug": true, "record": true}
 	g["keepsakes"] = [{"kind": "cone", "from": "Wren", "night": 3}, {"kind": "star", "from": "Opal", "night": 5}]
+	g["ski"] = {"found": ["key"], "fitted": [], "chair": true, "runs": false, "read": true}
 	var n := GameState.n
 	n["time"] = 120.0
 	n["open"] = true
@@ -68,6 +69,16 @@ func _go() -> void:
 		await get_tree().create_timer(2.6).timeout   # the turn, and the photos being taken
 		var p: Dictionary = NbContent.book_pages()[i * 2]
 		await _snap("spread_%02d_%s" % [i, p.kind])
+	var ski := NbContent.book_pages().find_custom(func(p): return p.kind == "ski") / 2   # the lift with every part found, then a route on
+	GameState.g.ski.found = ["key", "belt", "gear"]
+	nb.go(ski)
+	await get_tree().create_timer(2.0).timeout
+	await _snap("ski_all_found")
+	GameState.g.ski.found = []
+	if DriveMap.of(get_tree()):
+		nb.lead_to("Crystal Mine")
+	await get_tree().create_timer(1.0).timeout
+	await _snap("ski_route")
 	nb.go(1)
 	await get_tree().create_timer(0.4).timeout
 	await _snap("nb_turn")

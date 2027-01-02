@@ -715,6 +715,30 @@ const NEEDS = {
 			"It's so quiet up here. Is there any music in this cabin?",
 			"I could really use a song tonight. Any song."
 		]
+	},
+	"snowball": {
+		"emoji": "❄",
+		"what": "somebody to throw a snowball at her",
+		"patience": 420,
+		"ask": [
+			"One odd thing. Nobody has dared throw a snowball at me in forty years. Would you?"
+		]
+	},
+	"hush": {
+		"emoji": "🤫",
+		"what": "some quiet",
+		"patience": 420,
+		"ask": [
+			"One odd thing. Sit down near me, and say nothing at all."
+		]
+	},
+	"plain": {
+		"emoji": "🥣",
+		"what": "the plainest bowl there is",
+		"patience": 420,
+		"ask": [
+			"One odd thing. Make me the plainest bowl you can. No stirring, no herbs, no fuss."
+		]
 	}
 }
 
@@ -723,7 +747,10 @@ const NEED_PX = {
 	"cocoa": "cocoa",
 	"cat": "paw",
 	"sweet": "cookie",
-	"music": "note"
+	"music": "note",
+	"snowball": "snowball",
+	"hush": "hush",
+	"plain": "plainbowl"
 }
 
 const NEED_DONE = {
@@ -740,7 +767,10 @@ const NEED_FAIL = {
 	"cocoa": "stopped hoping for something hot to drink.",
 	"cat": "gave up on meeting the cat.",
 	"sweet": "gave up on something sweet.",
-	"music": "sits in silence, wanting music."
+	"music": "sits in silence, wanting music.",
+	"snowball": "gave up on a snowball.",
+	"hush": "gave up on some quiet.",
+	"plain": "gave up on a plain bowl."
 }
 
 const AVOID = [

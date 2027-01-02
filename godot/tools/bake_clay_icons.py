@@ -9,7 +9,7 @@ from bake_shop_icons import Pen
 UP_SHADE, SHADE = "#C9A97E", "#24150F"   # the shop's shadow falls on paper; the others hang over the scene and on wood
 SAME = {"up_axe": "it_axe", "up_rod": "it_rod", "up_crate": "it_crate", "up_decorate": "it_paint", "up_cookies": "it_cookies", "up_pie": "it_pie", "it_plant": "up_plants"} | {"up_" + d: "it_" + d for d in "stew porridge chowder carrotsoup mushsoup onionsoup fishstew".split()}
 # the checklist's rows: drawn a second time, smaller, as <name>_s (helper_list.gd)
-LIST = ["it_" + n for n in "axe basket blanket book broom carrot chat coin cookies crate cup door dough fish fishstew flame flour house keys kitten lantern map moon oats paint pantry paw pick plant potato rod shovel soup taxi vinyl window wood".split()]
+LIST = ["it_" + n for n in "axe basket blanket book broom carrot chat coin cookies crate cup door dough fish fishstew flame flour house keys kitten lantern map moon oats paint pantry paw pick plant potato rod shovel soup taxi vinyl window wood wrench".split()]
 
 def icon(path, n=26):
     """A render down to the 26x26 the others use (`n` for the checklist's, smaller): lit to the same brightness, its edges drawn sharper first so they live through it, 28 colours."""

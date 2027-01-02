@@ -380,7 +380,7 @@ func _pick_target() -> void:
 		get_tree().call_group("hud", "show_prompt", "" if GameState.ui_open else hands.line.prompt())
 		return
 	if hands.stow > 0.0:   # both busy over the pot (Cooking._lean_in)
-		get_tree().call_group("hud", "show_prompt", "")
+		get_tree().call_group("hud", "show_prompt", "" if GameState.ui_open else hands.job)
 		return
 	var text := ""
 	var from := cam.global_position
