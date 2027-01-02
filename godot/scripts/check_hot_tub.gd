@@ -117,6 +117,19 @@ func _soak(inn: Node3D) -> String:
 	var n: Dictionary = GameState.n
 	var p := _player
 	p.global_position = inn.to_global(Vector3(4.0, 0.1, -5.3))
+	# the hands busy with something else: no log goes, so the stove's door stays shut
+	var wood: int = int(n.get("wood", 0))
+	n["tubLogs"] = 1
+	n["wood"] = 2
+	HandMove.running += 1
+	_tub._feed(p)
+	HandMove.running -= 1
+	var opened: bool = _tub._door_want != 0.0
+	_tub._door_want = 0.0
+	n["tubLogs"] = HotTub.LOGS
+	n["wood"] = wood
+	if opened:
+		return "the stove's door opens with no log on its way"
 	n["tubHeat"] = 20.0
 	if _tub.step_prompt() != "Still warming up":
 		return "a tub on its way to hot says '%s'" % _tub.step_prompt()
@@ -174,6 +187,8 @@ func _soak(inn: Node3D) -> String:
 	for i in 2:
 		_tub.get_in(p)
 		_tub._process(10.1)
+		if _glow() != 90.0:
+			return "the chime gave %.0f s (a save made in the water would lose it)" % _glow()
 		_tub.get_out()
 		if _glow() != 90.0:
 			return "soak %d gave %.0f s" % [i + 1, _glow()]

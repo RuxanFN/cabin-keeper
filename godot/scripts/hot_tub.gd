@@ -190,6 +190,8 @@ func stove_prompt() -> String:
 
 
 func _feed(p: Node3D) -> void:
+	if HandMove.running > 0:
+		return   # LogToss would throw nothing
 	if int(GameState.n.get("wood", 0)) <= 0 or stove_prompt() == "":
 		add_log()   # says why not
 		return
@@ -266,8 +268,9 @@ func get_out() -> void:
 	n["handsFree"] = _was.get("free", n.get("sel") == null)
 	get_tree().call_group("hud", "toggle_ui", _was.get("hud", false))
 	_step.position = _way_in()
-	if soaked >= SOAK and not n.get("over", false):
-		n["tubGlow"] = GLOW
+	if n.get("over", false):
+		n["tubGlow"] = 0.0
+	elif soaked >= SOAK:
 		get_tree().call_group("hud", "note", "Light on your feet for a while.")
 	soaked = 0.0
 
@@ -286,6 +289,7 @@ func _soak(dt: float) -> void:
 		_let_go = _let_go or not walk
 		if soaked < SOAK and soaked + dt >= SOAK:
 			Sfx.play("tub_ready", null, 0.9)
+			GameState.n["tubGlow"] = GLOW   # now, not as you get out: a save made in the water keeps it
 		soaked += dt
 		GameState.n["body"] = minf(100.0, float(GameState.n.body) + WARM * dt)
 	Sfx.bed("tub", _at_global("TubWater"), 0.8)
