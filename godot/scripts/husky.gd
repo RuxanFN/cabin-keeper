@@ -1,6 +1,6 @@
 class_name Husky
 extends Node3D
-## One of the kennel's dogs (kennel.gd), in front of the sled (dog_sled.gd) or on a visit to the cabin (husky_visit.gd): tools/tripo/animals.py's
+## One of the kennel's dogs (kennel.gd), in front of the sled (dog_sled.gd): tools/tripo/animals.py's
 ## husky, a mesh a joint. Whoever owns it says where it is, and calls `go` while it moves and `rest` while it does not.
 
 const LEG := 0.40
@@ -19,7 +19,7 @@ var _t := randf() * 20.0
 var _seat := 0.0
 
 
-func _init(kind := "huskygrey") -> void:
+func _init(kind: String) -> void:
 	var n := Hands.clone_item("Animal_" + kind)
 	add_child(n)
 	var part := func(p: String) -> Node3D: return n.find_child(p, true, false) as Node3D

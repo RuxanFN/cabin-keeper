@@ -1564,10 +1564,10 @@ Two places off the road outside town, on the land `data/map_sites.json` keeps fo
 Design: `docs/superpowers/specs/2027-01-01-husky-kennel-design.md`. The kennel stands by the fair's road; the trails run over the river to three cabins on the east snowfield.
 
 - `scripts/sled_trails.gd`: the three loops as plain maths (`at(k, l, off)`, `way`, `stop`, `wide`, `near`). To move a trail, change `OUT`, `BACK` or `LOOPS`; the packed snow, the posts, the cabins, the boxes and the tree-free strip all follow.
-- `scripts/kennel.gd`: builds it on the road zone's worker thread, runs Solveig and the four dogs, and keeps the book in `g.husky`: `{parcels, bond, pet, day, done}`. `today()` is the night's number.
+- `scripts/kennel.gd`: builds it on the road zone's worker thread, runs Solveig and the three dogs, and keeps the book in `g.husky`: `{parcels, day, done}`. `today()` is the night's number.
 - `scripts/dog_sled.gd`: the ride. It follows its trail by `l` (metres along) and `x` (metres off the middle); there is no physics body. `auto` drives it for the check and the pictures.
-- `scripts/husky.gd`: one dog, `go(speed)` or `rest(pose)`. `scripts/husky_visit.gd`: Aila in the cabin.
-- Check: `--inn --check --only kennel`. Pictures: `python tools/quiet_run.py godot_console --path . -- --inn --hour 14 --kennel-shots <dir> [yard | ride | ride one | visit]`.
+- `scripts/husky.gd`: one dog, `go(speed)` or `rest(pose)`.
+- Check: `--inn --check --only kennel`. Pictures: `python tools/quiet_run.py godot_console --path . -- --inn --hour 14 --kennel-shots <dir> [yard | ride | ride one]`.
 - Models: `cabin-keeper/blender/build_clay_kennel.py` (`-- kennel,dogsled`), the dogs in `tools/tripo/animals.py`, Solveig (`musher`) in `tools/tripo/sculpt_guests.py`.
 
 ### The old ski hill (2026-12-28)

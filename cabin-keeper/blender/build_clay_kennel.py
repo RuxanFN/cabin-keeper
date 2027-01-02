@@ -17,8 +17,8 @@ BLUE, BLUE_D = 0x2F5E78, 0x1D3E52; blue = lambda axis=0: grain(BLUE, BLUE_D, axi
 SNOW_ = lumpy(0xF1F5FB, 0xD5E0EE, .35, 9); STEEL_ = lumpy(0x8E9297, 0x5C6066, .5, 60); ROPE_ = lumpy(0xD8C193, 0x9F8556, .6, 140); HIDE = lumpy(0x6B4128, 0x3E2415, .5, 50); STRAW = lumpy(0xDDB861, 0xA67E34, .7, 60)
 STONE_ = of(lumpy(0x8C8A88, 0x5E5C5E, .6, 9), 'stone'); CREAM = 0xF4E8CE
 BLAZE = [(0xC23F32, 0x8C2820), (0x3F78B5, 0x26517F), (0xE2A32E, 0xA9741A)]   # the three trails
-NAMES = ['Aila', 'Bandit', 'Ginger', 'Willow']
-DOORS = (-2.95, -1.85, -.75, .35)                  # the dogs' doors, x
+NAMES = ['Bandit', 'Ginger', 'Willow']
+DOORS = (-2.75, -1.30, .15)                         # the dogs' doors, x
 WALL = 1.95; RIDGE = 2.95; HW, HD = 3.60, 1.40     # the house: the eaves, the ridge, half its length and depth
 
 def snow(c, at, size, seed=0):   # a soft pad of it on something flat
