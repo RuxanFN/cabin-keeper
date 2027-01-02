@@ -126,6 +126,7 @@ var _out := {}                  ## the worker's finished tiles, taken on the mai
 var _dirty := {}
 var _up := 0.0
 var _stamps := {}   ## kind -> [snow clock of each print], so NpcPrints.count_of still counts them
+var soon := Vector3.INF   ## where the camera cuts to next (taxi.gd): the ground there is made beforehand too
 var ahead := 0.0    ## written this far ahead on the snow clock: old tracks laid at dawn (SnowDress) last longer before they fill
 
 
@@ -177,6 +178,7 @@ func _make_ring() -> void:
 	plane.subdivide_depth = plane.subdivide_width
 	ring = Node3D.new()
 	ring.name = "SnowRing"
+	ring.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # set every frame: at a film's cut it slid over from the last place, a hole in the snow for a frame
 	var bank := mat.duplicate() as ShaderMaterial
 	bank.set_shader_parameter("bank", true)
 	bank.set_shader_parameter("base_color", SnowLook.SNOW)
@@ -316,15 +318,19 @@ func _field_h(x: float, z: float) -> Vector2:   # (height, field index), x NAN f
 func _field_ahead() -> bool:
 	if _fields.is_empty() or win_at == Vector2i(1 << 20, 1 << 20):
 		return false
-	for dz in range(-1, WIN + 1):
-		for dx in range(-1, WIN + 1):
-			var key := win_at + Vector2i(dx, dz)
-			if not tiles.has(key) and not _field_tried.has(key):
-				_field_tried[key] = true
-				_task = Job.start(func() -> void:
-					var t := _blank_tile(key)
-					_out = {key: [t[0], t[1]]} if t[2] else {})
-				return true
+	var at := [win_at]
+	if soon != Vector3.INF:
+		at.append(Vector2i(floori(soon.x / (GT * CELL)), floori(soon.z / (GT * CELL))) - Vector2i(WIN / 2, WIN / 2))
+	for from: Vector2i in at:
+		for dz in range(-1, WIN + 1):
+			for dx in range(-1, WIN + 1):
+				var key := from + Vector2i(dx, dz)
+				if not tiles.has(key) and not _field_tried.has(key):
+					_field_tried[key] = true
+					_task = Job.start(func() -> void:
+						var t := _blank_tile(key)
+						_out = {key: [t[0], t[1]]} if t[2] else {})
+					return true
 	return false
 
 

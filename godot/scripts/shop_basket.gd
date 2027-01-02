@@ -630,7 +630,7 @@ func _pack(bk: Node3D, left: Array, kinds: Array) -> void:
 
 ## Where there is room in the bag, by who of Ada's list has it: [middle and foot, size].
 const ROOM := {"flour": [Vector3(-0.064, 0.009, -0.042), Vector3(0.118, 0.3, 0.08)], "oats": [Vector3(0.064, 0.009, -0.042), Vector3(0.118, 0.3, 0.08)],
-	"potatoes": [Vector3(0.0, 0.011, 0.046), Vector3(0.24, 0.12, 0.078)], "carrots": [Vector3(0.0, 0.14, 0.046), Vector3(0.24, 0.16, 0.078)]}
+	"potatoes": [Vector3(0.0, 0.011, 0.046), Vector3(0.24, 0.095, 0.078)], "carrots": [Vector3(0.0, 0.14, 0.046), Vector3(0.24, 0.16, 0.078)]}
 const WAYS := [Vector3.ZERO, Vector3(0, PI / 2.0, 0), Vector3(0, 0, PI / 2.0), Vector3(0, PI / 2.0, PI / 2.0)]   ## how a pair may lie
 static var _sizes := {}
 

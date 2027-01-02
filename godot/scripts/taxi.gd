@@ -186,6 +186,7 @@ func _motor_mix(c: Dictionary) -> void:
 
 func _exit_tree() -> void:
 	Snowfall.dry.erase(self)
+	_soon(-1)
 
 
 # ---------------------------------------------------------------- the ways
@@ -303,6 +304,7 @@ func _go(to: String) -> void:
 		"off":
 			car.stop = 99   # no red light holds up the film
 			view.drive_off()
+			_soon(first)
 		"tour":
 			_sitter.own_eyes(false)
 			_cut(first)
@@ -322,6 +324,7 @@ func _go(to: String) -> void:
 			_carry()
 			keeper.reset_physics_interpolation()
 			view.arrive()
+			_soon(-1)
 		"drop":
 			_say(bye)
 			view.climb_out()
@@ -381,6 +384,13 @@ func _cut(i: int) -> void:
 	_carry()
 	keeper.reset_physics_interpolation()
 	view.film(i)
+	_soon(i + 1)
+
+
+## The ground round shot `i`, or the inn's after the last, is made while the one before it runs: at the cut it was a stutter. -1: no more of them.
+func _soon(i: int) -> void:
+	if SnowTrails.inst:
+		SnowTrails.inst.soon = Vector3.INF if i < 0 else slot_at() * TaxiView.INN_EYE if i >= TaxiView.SHOTS.size() else global_transform * (TaxiView.SHOTS[i].eye[0] as Vector3)
 
 
 ## Esc: straight to the inn.
@@ -589,6 +599,7 @@ func check_ride() -> String:
 	var was := Transform3D()
 	var turned := 0.0
 	var jolt := 0.0
+	var there := false   # its first step at the inn is the cut, not a jolt
 	while state in ["board", "off", "tour", "in"]:
 		step(1.0 / 60.0)
 		view._process(1.0 / 60.0)
@@ -609,7 +620,8 @@ func check_ride() -> String:
 			film += 1.0 / 60.0
 			if absf(_t - TaxiView.SHOTS[view.shot].secs / 2.0) < 0.1 and view.cam.is_position_in_frustum(car.node.global_transform * Vector3(0, 0.8, 0)):
 				seen[view.shot] = true
-		if state != "in":
+		if not there:
+			there = state == "in"
 			was = car.node.global_transform
 			continue
 		lock = maxf(lock, absf(car.steer.wheel))

@@ -11,8 +11,15 @@ static func run(world: World, player: CharacterBody3D) -> String:
 	var was := player.global_transform
 	var car_was := car.global_transform
 	var why := await _pull_out(world, player)
+	var kept := world.keep_town
+	world.keep_town = true   # the keeper is put in one of its houses
+	for i in 900:
+		if world.town and world._reveal.is_empty() and world._wake.is_empty():
+			break
+		await tree.physics_frame
 	if why == "":
 		why = await _on_foot(world, player)
+	world.keep_town = kept
 	if why == "":
 		why = await _driving(world, player)
 	if car.driving:
