@@ -217,18 +217,25 @@ static func _run(tree: SceneTree, inn: Node3D, player: Node3D) -> String:
 		else:
 			if job == "hello":   # your hand comes over to pat her, and goes
 				var cat: Cat = tree.get_first_node_in_group("cat")
+				CheckHands.look(inn.get_tree().get_first_node_in_group("player"), cat.global_position + Vector3.UP * 0.25)   # you look at her, or the hand doesn't come
 				cat.pet()
 				await _frames(tree)
 				if not is_instance_valid(PatHand.one):
 					return "wake: no hand pats Biscuit"
 				if not await _until(tree, 6.0, func(): return not is_instance_valid(PatHand.one)):
 					return "wake: the hand stays on Biscuit"
-			if job == "swept":   # T with the thing on its way to your hand
+			if job == "swept":
 				var deep := broom_in_wall()
 				if deep > 0.0:
 					return "wake: the broom is %.3f m into the logs" % deep
-				Wake.inst.take_broom()
-				await tree.create_timer(0.4).timeout
+				Wake.inst.take_broom()   # simply in your hand, and simply back
+				await _frames(tree)
+				if Wake.inst._hands().held_key_now() != "broom" or Wake.inst._broom.visible or HandMove.running != 0:
+					return "wake: the broom is not in your hand (%s, %d moves)" % [Wake.inst._hands().held_key_now(), HandMove.running]
+				Wake.inst.put_back()
+				await _frames(tree)
+				if GameState.n.broom or not Wake.inst._broom.visible or Wake.inst._hands().held_key_now() == "broom":
+					return "wake: the broom did not go back to its corner"
 			var prep := (tree.get_first_node_in_group("cooking") as Cooking).prep
 			if job == "cooked":   # T with the knife in your hand
 				GameState.n.basket = ["potato", "carrot"]
@@ -366,22 +373,21 @@ static func _shovel(tree: SceneTree, inn: Node3D, tut: Tutorial) -> String:
 	return ""
 
 
-## The broom, once all is swept: it comes into your hands without a jump, its sleeves end outside the picture, it stays there, and it rubs out wet prints.
+## The broom, once all is swept: its sleeves end outside the picture, its place by the door is marked while you have it, it stays in hand, and it rubs out wet prints.
 static func _broom(tree: SceneTree, inn: Node3D) -> String:
 	var w: Wake = Wake.inst
 	var h := w._hands()
-	var was := Transform3D(Basis.from_euler(Vector3(0.3, 0.5, 0.2)).scaled(Vector3.ONE * Hands.ARM_SCALE), Vector3(0.1, -0.1, -0.5))
-	GameState.n["broom"] = true
-	h.hand_over("broom", was)
-	var arm := w._arm_r
-	if arm.global_position.distance_to(was.origin) > 0.01 or arm.global_basis.orthonormalized().get_rotation_quaternion().angle_to(was.basis.orthonormalized().get_rotation_quaternion()) > 0.05:
-		return "the hand jumped from %s to %s as it took the broom" % [was.origin, arm.global_position]
-	if not await _until(tree, 2.0, func(): return arm.find_children("*", "HandEase", false, false).is_empty()):
-		return "the hand never settles on the broom"
+	var mark := func() -> bool: return w.get_children().any(func(c): return c is PutBack and c.visible)
+	if mark.call():
+		return "the broom's place is marked while it stands there"
+	w.take_broom()
+	await _until(tree, 1.0, func(): return h._swap >= 1.0)
 	await _frames(tree)
+	if not mark.call():
+		return "nothing shows where the broom goes back"
 	for a: Node3D in [w._arm_r, w._arm_l]:
 		var joints := a.get_node(^"Joints") as FpArm
-		var end := joints.global_transform * joints.get_bone_global_pose(FpArm.AT.size() - 1) * Vector3(0, 0, FpArm.END - FpArm.ELBOW)
+		var end := joints.global_transform * joints.end()
 		var tall := tan(deg_to_rad(h._cam.fov) * 0.5) * absf(end.z)
 		if end.z < 0.0 and absf(end.y) < tall and absf(end.x) < tall * h._cam.get_viewport().get_visible_rect().size.aspect():
 			return "the sleeve on the broom ends in the picture at %s" % end
@@ -400,7 +406,8 @@ static func _broom(tree: SceneTree, inn: Node3D) -> String:
 	if w.dust != null or h.held_key_now() != "broom" or not GameState.n.broom:
 		return "the broom did not stay in hand (%s, dust %s)" % [h.held_key_now(), w.dust]
 	w.put_back()
-	if not await _until(tree, 4.0, func(): return HandMove.running == 0) or not w._broom.visible or GameState.n.broom:
+	await _frames(tree)
+	if mark.call() or not w._broom.visible or GameState.n.broom:
 		return "the broom did not go back to its corner"
 	return ""
 

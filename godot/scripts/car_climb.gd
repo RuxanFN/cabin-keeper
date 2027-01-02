@@ -1,7 +1,7 @@
 class_name CarClimb
 extends Node3D
 ## Getting into the keeper's car and out of it, through the keeper's own eyes, a child of drive_car. In: up to the door, the right mitten on its handle,
-## it swings out, you duck in under the roof with a hand on the wheel, the left mitten pulls the door shut by its inside handle, and the right one turns
+## it swings out, you duck in under the roof, the left mitten pulls the door shut by its inside handle, and the right one turns
 ## the key. Out: the key back, the left mitten opens the door, you step out, take the door by its edge and swing it shut.
 ## Everything is car space (metres; yaw and pitch in degrees, yaw + is left) on one clock `t`, so the hands are on what they move in every frame.
 ## Outside the keeper's arms are two of its own (`_outer`); in the seat they are the cockpit's (`CarCockpit._grip` asks `hold`).
@@ -23,14 +23,14 @@ const OUT_END := 3.05
 const SEATED := 2.5                             ## s into getting in that you sit with the door shut
 
 ## Getting in, seconds from the hand on the handle less REACH. [s, eye]; the first and last are filled in.
-const IN_AT := [[0.42, Vector3(-1.47, 1.47, 0.82)], [0.72, Vector3(-1.58, 1.53, 0.94)], [1.02, Vector3(-1.4, 1.54, 0.8)], [1.32, Vector3(-1.02, 1.42, 0.56)],
-	[1.62, Vector3(-0.6, 1.385, 0.42)], [1.86, Vector3(-0.38, 1.44, 0.37)], [2.03, Vector3(-0.52, 1.4, 0.25)], [2.2, Vector3(-0.51, 1.405, 0.25)], [2.52, Vector3(-0.35, 1.475, 0.36)], [2.8, Vector3(-0.36, 1.48, 0.36)]]
-const IN_LOOK := [[0.45, Vector3(-29, -48, 0)], [0.74, Vector3(-20, -30, 0)], [1.05, Vector3(-18, -40, 0)], [1.35, Vector3(-20, -30, 3)],
-	[1.65, Vector3(-22, -10, 4)], [1.88, Vector3(-19, 48, 0)], [2.1, Vector3(-25, 63, -2)], [2.3, Vector3(-24, 60, 0)], [2.56, Vector3(-13, 30, 0)], [2.86, Vector3(-19, -13, 0)], [3.1, Vector3(-19, -13, 0)], [3.45, Vector3(0, 0, 0)]]
-const OUT_AT := [[0.0, Vector3(-0.36, 1.48, 0.36)], [0.5, Vector3(-0.4, 1.46, 0.33)], [0.85, Vector3(-0.46, 1.44, 0.36)], [1.15, Vector3(-0.74, 1.385, 0.46)], [1.5, Vector3(-1.2, 1.44, 0.74)],
-	[1.97, Vector3(-1.7, 1.45, 0.66)], [2.16, Vector3(-1.69, 1.45, 0.67)], [2.5, Vector3(-1.62, 1.6, 0.98)]]
-const OUT_LOOK := [[0.0, Vector3(0, 0, 0)], [0.2, Vector3(-15, -10, 0)], [0.34, Vector3(-15, -8, 0)], [0.66, Vector3(-27, 58, 0)], [0.9, Vector3(-22, 66, 0)], [1.25, Vector3(-17, 72, -4)], [1.6, Vector3(-22, 50, 0)],
-	[1.95, Vector3(-30, 12, 0)], [2.2, Vector3(-30, -8, 0)], [2.55, Vector3(-24, -36, 0)], [2.72, Vector3(-17, -34, 0)], [3.05, Vector3(0, 0, 0)]]
+const IN_AT := [[0.42, Vector3(-1.33, 1.44, 0.74)], [0.56, Vector3(-1.37, 1.45, 0.78)], [0.8, Vector3(-1.58, 1.53, 0.94)], [1.02, Vector3(-1.4, 1.54, 0.8)], [1.32, Vector3(-1.02, 1.42, 0.56)],
+	[1.62, Vector3(-0.6, 1.385, 0.42)], [1.84, Vector3(-0.52, 1.4, 0.34)], [2.03, Vector3(-0.73, 1.35, 0.13)], [2.18, Vector3(-0.72, 1.35, 0.13)], [2.5, Vector3(-0.45, 1.42, 0.27)], [2.8, Vector3(-0.36, 1.48, 0.36)]]
+const IN_LOOK := [[0.45, Vector3(-17, -44, 0)], [0.74, Vector3(-16, -34, 0)], [1.05, Vector3(-18, -40, 0)], [1.35, Vector3(-18, -30, 3)],
+	[1.65, Vector3(-12, -10, 4)], [1.88, Vector3(-13, 36, 0)], [2.1, Vector3(-15, 48, -2)], [2.3, Vector3(-15, 44, 0)], [2.56, Vector3(-12, 22, 0)], [2.86, Vector3(-12, -13, 0)], [3.1, Vector3(-12, -13, 0)], [3.45, Vector3(0, 0, 0)]]
+const OUT_AT := [[0.0, Vector3(-0.36, 1.48, 0.36)], [0.5, Vector3(-0.47, 1.42, 0.27)], [0.72, Vector3(-0.55, 1.4, 0.26)], [0.9, Vector3(-0.64, 1.385, 0.36)], [1.15, Vector3(-0.8, 1.385, 0.48)], [1.5, Vector3(-1.2, 1.44, 0.74)],
+	[1.97, Vector3(-1.78, 1.43, 0.53)], [2.16, Vector3(-1.78, 1.44, 0.57)], [2.5, Vector3(-1.62, 1.6, 0.98)]]
+const OUT_LOOK := [[0.0, Vector3(0, 0, 0)], [0.2, Vector3(-11, -10, 0)], [0.34, Vector3(-11, 0, 0)], [0.66, Vector3(-15, 30, 0)], [0.9, Vector3(-16, 56, 0)], [1.25, Vector3(-17, 72, -4)], [1.6, Vector3(-18, 50, 0)],
+	[1.95, Vector3(-16, 24, 0)], [2.2, Vector3(-16, 14, 0)], [2.55, Vector3(-18, -30, 0)], [2.72, Vector3(-15, -34, 0)], [3.05, Vector3(0, 0, 0)]]
 
 var car: VehicleBody3D
 var out := false
@@ -303,12 +303,12 @@ func _outer_arms() -> void:
 	var s := t if out else t - _shift
 	var door: Transform3D = car.global_transform.affine_inverse() * car._door.global_transform
 	if out:   # the door by its edge, the fingers round it, and let go of as it swings
-		var k := smoothstep(1.72, 2.02, s) * (1.0 - smoothstep(2.4, 2.72, s))
-		var held := door_at(minf(s, 2.44), true)
+		var k := smoothstep(1.72, 2.02, s) * (1.0 - smoothstep(2.28, 2.52, s))   # a shove
+		var held := door_at(minf(s, 2.34), true)
 		_take(_outer[2], Transform3D(Basis(Vector3.UP, held), door.origin) * EDGE, Vector3.UP, k)
 	else:   # the outside handle's bar across the palm
-		var k := smoothstep(0.12, 0.44, s) * (1.0 - smoothstep(0.7, 0.9, s))   # a pull, and the door swings on by itself
-		var held := door_at(minf(s, 0.76), false)
+		var k := smoothstep(0.12, 0.44, s) * (1.0 - smoothstep(0.62, 0.8, s))   # a pull, and the door swings on by itself
+		var held := door_at(minf(s, 0.68), false)
 		var d := Transform3D(Basis(Vector3.UP, held), door.origin)
 		_take(_outer[1], d * BAR, Vector3.FORWARD, k)   # the back of the hand up, however the bar turns
 
@@ -324,7 +324,7 @@ func _take(a: Node3D, at: Vector3, thumb: Vector3, k: float) -> void:
 	var sh := eye.origin + turn * Vector3(0.21 * side, -0.3, 0.06)
 	var rest := eye.origin + eye.basis * Vector3(0.36 * side, -0.62, -0.28)
 	var xf := car.global_transform
-	FpArm.hold(a, xf * rest.lerp(at, k), xf.basis * thumb, xf * sh, CarCockpit.ARM_K)
+	FpArm.hold(a, xf * rest.lerp(at, k), xf.basis * thumb, xf * sh, CarCockpit.ARM_K, true)
 
 
 # ---------------------------------------------------------------- the arms in the seat (CarCockpit._grip)
@@ -343,7 +343,7 @@ func shut_out() -> bool:
 func seen(i: int) -> bool:
 	if out:
 		return t < (1.2 if i == 0 else 1.0)
-	return t - _shift > (1.72 if i == 0 else 1.36)
+	return t - _shift > (1.72 if i == 0 else 1.95)
 
 
 ## How far back the seated body leans as you look round at the door: her long hair hangs on it and swung into view.
@@ -368,7 +368,7 @@ func left_arm(hand: Transform3D) -> void:
 	a.global_transform = hand
 	var eye: Transform3D = car.global_transform.affine_inverse() * car.cockpit.cam.global_transform
 	var sh := car.global_transform * (eye.origin + Basis(Vector3.UP, eye.basis.get_euler().y * 0.4) * Vector3(-0.2, -0.34, 0.04))
-	(a.get_node(^"Joints") as FpArm).reach(a.global_transform * Vector3(0, 0, FpArm.WRIST) * 0.5 + sh * 0.5, sh, true)
+	(a.get_node(^"Joints") as FpArm).reach((a.global_transform * Vector3(0, 0, FpArm.WRIST) + sh) * 0.5, sh)   # straight back: the cockpit turned this hand for it, a hanging elbow folded its wrist
 
 
 ## How far the seated body is from its seat: it comes in and goes out under your eyes.
@@ -385,8 +385,8 @@ func hold(i: int) -> Dictionary:
 	if i == 0:
 		var lever := {"at": door * LEVER, "thumb": door.basis * Vector3.FORWARD}
 		if out:
-			var let := smoothstep(0.98, 1.2, s)
-			lever.at = (Transform3D(Basis(Vector3.UP, door_at(minf(s, 1.0), true)), door.origin) * LEVER).lerp(lap, let)
+			var let := smoothstep(0.78, 1.0, s)
+			lever.at = (Transform3D(Basis(Vector3.UP, door_at(minf(s, 0.82), true)), door.origin) * LEVER).lerp(lap, let)
 			lever.k = smoothstep(0.24, 0.52, s)
 		else:
 			lever.at = lap.lerp(lever.at, smoothstep(1.72, 2.06, s))
@@ -400,8 +400,8 @@ func hold(i: int) -> Dictionary:
 	else:
 		key = smoothstep(2.58, 2.88, s) * (1.0 - smoothstep(3.6, 3.92, s))
 		twist = 0.6 * smoothstep(2.9, 3.02, s) - 0.2 * smoothstep(3.5, 3.6, s)
-		if s < 1.8:   # it comes up to the wheel as you duck in
-			return {"at": lap, "thumb": Vector3.UP, "k": 1.0 - smoothstep(1.35, 1.75, s)}
+		if s < 2.45:   # it comes up to the wheel while you look at the door
+			return {"at": lap, "thumb": Vector3.UP, "k": 1.0 - smoothstep(1.95, 2.4, s)}
 	if out and s > 0.62:
 		return {"at": lap, "thumb": Vector3.UP, "k": smoothstep(0.75, 1.1, s)}
 	return {"at": KEY + Vector3(0.0, 0.0, 0.012), "thumb": Vector3(-0.35, 0.94, 0).rotated(Vector3.BACK, -twist), "k": key}

@@ -106,7 +106,7 @@ func _swing(t: float) -> Transform3D:
 	var f := clampf((t - BACK) / THROW, 0.0, 1.0)
 	f = f * f * (1.6 - 0.6 * f)   # fastest as it lets go
 	var on := 1.0 - exp(-maxf(0.0, t - BACK - THROW) * 9.0)
-	var at := Vector3(0.05, -0.11, 0.13) * b * (1.0 - f) + Vector3(-0.16, 0.13, -0.24) * f + Vector3(-0.03, 0.02, -0.10) * on
+	var at := Vector3(0.05, -0.11, 0.13) * b * (1.0 - f) + Vector3(-0.15, 0.07, -0.22) * f + Vector3(-0.03, 0.02, -0.10) * on
 	return Transform3D(Basis(Vector3.RIGHT, 0.45 * b * (1.0 - f) - 0.5 * f - 0.3 * on) * from.basis, from.origin + at)
 
 

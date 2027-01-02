@@ -7,6 +7,8 @@ extends Node3D
 ## the hands' camera gives its own global_transform.
 
 const REACH := 0.8                          ## m from the eye the mitten gets to
+const AWAY := Vector3(0.1, -0.66, -0.35)    ## where a spot you look away from is for the hand: below the picture, whichever way you turned
+const EDGE := Vector2(1.2, 0.67)            ## how far to the side and up of straight ahead the picture goes, a metre off
 const REST := Vector3(0.34, -0.62, -0.3)    ## the right hand, out of the picture
 const SHOULDER := Vector3(0.55, -0.85, -0.12)   ## the arm comes up from below at the side, so it never hides what it holds
 
@@ -46,6 +48,7 @@ var _across = null     ## `steady`: what ran across the palm at first
 var _up = null         ## the way the back of the hand faced last: the hand never turns over on the way
 var _t := 0.0
 var _s := 0
+var _had: Transform3D   ## where it was as the hand closed on it
 
 
 static func go(h: Hands, m: Node3D, a: Callable, b: Callable, S := {}) -> HandMove:
@@ -68,13 +71,15 @@ static func cancel() -> void:
 		o.queue_free()
 
 
-## Where a spot in the world is in the hands' view.
+## Where a spot in the world is in the hands' view. Look away from it, and the hand sinks out of the picture, and comes up again as you look back: it
+## followed the spot over and behind your head, a whole arm across the picture, and came swinging round or cut off (Christian, 2027-01-02).
 static func world(xf: Callable) -> Callable:
 	return func() -> Transform3D:
 		var cam := (Engine.get_main_loop() as SceneTree).root.get_camera_3d()
 		var v: Transform3D = cam.get_global_transform_interpolated().affine_inverse() * (xf.call() as Transform3D)
 		var k := minf(1.0, REACH / maxf(v.origin.length(), 0.01))
-		return Transform3D(v.basis.scaled(Vector3.ONE * k), v.origin * k)
+		var off := maxf(absf(v.origin.x) / EDGE.x, v.origin.y / EDGE.y) / maxf(-v.origin.z, 0.01)   # 1: at the picture's edge
+		return Transform3D(v.basis.scaled(Vector3.ONE * k), (v.origin * k).lerp(AWAY, maxf(smoothstep(0.4, 0.95, off), smoothstep(-0.25, 0.0, v.origin.z))))
 
 
 func _ready() -> void:
@@ -85,6 +90,7 @@ func _ready() -> void:
 	model.visible = false
 	arm = hands._make_arm({"at": Vector3.ZERO, "dir": Vector3.BACK, "along": Vector3.RIGHT, "pose": pose, "r": r}, left)
 	add_child(arm)
+	_hand(from.call(), 1.0)   # which way up the hand comes is settled where it takes hold: settled down at its rest, it came up underhand (the paper bag)
 	_process(0.0)
 	if was != null:
 		HandEase.into(hands, arm, was)
@@ -107,13 +113,14 @@ func _process(dt: float) -> void:
 		if _t >= out_t:
 			_s = 1
 			_t = 0.0
+			_had = x   # it is yours: from here it turns with you, not with the spot it lay on
 			model.visible = true
 			if taken.is_valid():
 				taken.call()
 	if _s == 1:
 		var q := clampf(_t / move_t, 0.0, 1.0)
 		var e := q * q * (3.0 - 2.0 * q)
-		var a: Transform3D = from.call()
+		var a := _had
 		var b: Transform3D = to.call()
 		b.origin.y += drop
 		var bulge := (Vector3.UP * arc + round) * sin(q * PI)
@@ -126,6 +133,7 @@ func _process(dt: float) -> void:
 			_t = 0.0
 			if keep:
 				_hand(x, 1.0)
+				hands.brought = model.global_transform
 				put.call(arm.global_transform)
 				queue_free()
 				return

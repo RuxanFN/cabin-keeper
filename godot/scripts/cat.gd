@@ -1649,7 +1649,7 @@ func _ride() -> void:
 		arm.transform = Transform3D(Basis(x * side, z.cross(x), z) * CRADLE_SCALE, h.at)
 		var sh := eye.origin + yaw * (SHOULDER * Vector3(side, 1, 1))
 		Hands.point(arm, sh)
-		_arms[i][1].reach((arm.global_transform * Vector3(0, 0, FpArm.WRIST) + sh) * 0.5, sh, true)
+		_arms[i][1].reach((arm.global_transform * Vector3(0, 0, FpArm.WRIST) + sh) * 0.5, sh)
 
 
 ## On your shoulder: she sits by your cheek, at the edge of what you see, leans against your turns, and rubs her cheek on yours now and then.

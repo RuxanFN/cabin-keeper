@@ -29,6 +29,7 @@ func _ready() -> void:
 	if sm:
 		_shovel.add_child(sm)
 	add_child(_shovel)
+	add_child(PutBack.new(_shovel, func(): return PutBack.in_hand("shovel"), func(): return Wake.inst == null or Wake.inst.snow_left() == ""))
 	_spot(BLOCK, "hasAxe", "axe", "E: take axe", "E: put axe back",
 		"You take the axe. Scroll, press Q or a number key to switch what you hold.", "You sink the axe back into the block.")
 	_spot(SHOVEL_AT, "hasShovel", "shovel", "E: take shovel", "E: put shovel back",

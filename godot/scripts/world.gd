@@ -821,6 +821,11 @@ func _town_checks(ok: String) -> void:
 		var wrong: String = await CheckWake.run(get_parent().get_node("Inn"), player)
 		NightClock.hold = -1.0
 		return wrong)
+	await CheckRun.part("hands", func():   # nothing you take, throw or pat makes a hand jump or shows its sleeve's end, wherever you look (check_hands.gd)
+		NightClock.hold = 16.0
+		var wrong: String = await CheckHands.run(get_parent().get_node("Inn"), player)
+		NightClock.hold = -1.0
+		return wrong)
 	await CheckRun.part("arcade", func(): return await town.get_node("Arcade").check(player))   # arcade.gd: walk in, play every cabinet and the claw, trade tickets
 	await CheckRun.part("batch", _batch_wrong)
 	await CheckRun.part("church", func(): return await town.get_node("Church").check(player))   # church.gd: in through the tower's door to the candles, the bell rings three

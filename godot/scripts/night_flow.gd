@@ -716,6 +716,8 @@ func _cine_update(dt: float) -> void:
 		if c.bed:
 			Sfx.play("quilt", null, 0.2, 1.13)
 		_fade_to = 0.0
+		if player and player.hands:
+			player.hands.let_rest()   # you wake with empty hands, whatever you went to bed with
 		_hands_visible(true)
 	NightClock.hold = maxf(c.h0, minf(H_END + (t - tp) * 0.02, H_END + 0.4))
 	NightSky.cloud_hold = minf(c.cl0, 0.12)
@@ -778,6 +780,8 @@ func next_night() -> void:
 	ToolSpots.tidy()
 	GameState.save_game()
 	start_night(true)
+	if player and player.hands:
+		player.hands.let_rest()
 	_day_lapse = {"t": 0.0, "h0": h0 - 24.0 if h0 >= 24.0 else h0}
 	if float(GameState.n.day) < 20.0:   # the day carries on from the dawn behind the ledger (5 AM and a few minutes), never back
 		GameState.n.day = maxf(float(GameState.n.day), _day_lapse.h0)
