@@ -92,6 +92,10 @@ func _opening(inn: Node, dt: float) -> String:
 			var up := a.sky.check()
 			if up != "":
 				return up
+			for e: Node3D in a.body.person.elbows:   # still in their seat, from the last view
+				var x: float = (a._coach.global_transform.affine_inverse() * e.global_position).x + 0.08   # and half a sleeve
+				if x > 1.05:
+					return "the keeper's elbow is in the train's wall, %.2f m out from the aisle" % x
 			a.skip()
 		return "wait"
 	_landed += dt

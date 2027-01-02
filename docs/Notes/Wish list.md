@@ -43,15 +43,6 @@ Christian played `play/jan1` (the merged test build). Split over twelve chats in
 - [ ] Holding cookies must not fill your hands: you can cook, serve and carry on with them
 - [ ] Anything that can burn: a burning sound and a little smoke, never overwhelming
 
-### B1 train and taxi
-- [ ] The "Welcome to Maplewood Falls" plane and all birds only in the part where you look out of the window
-- [ ] The keeper's arm sticks through the window
-- [ ] Real birds instead of the goose: they fly in, do something of their own and leave. Nothing follows the train
-- [ ] The taxi ride shows more of the town
-- [ ] Closing the taxi's door: the arm is cut off
-- [ ] The taxi leaves tyre marks in the snow as it drives up
-- [ ] An animation for getting out of the taxi
-
 ### B2 shopping and driving
 - [ ] The car is sometimes stuck when you get in to go shopping, and only "unstuck" frees it
 - [ ] A route is set on the minimap by itself when you have to go to the grocery, and again for the way home. From now on: any quest that sends you somewhere a route can lead sets it
