@@ -25,6 +25,7 @@ Christian played `play/jan1` (the merged test build). Split over twelve chats in
 - [ ] Instructions in minigames (the mouse circle on the stir, and every other): only the first time. They come back for the next go after about three mistakes. One shared helper, used by every minigame
 
 ### A3 baking and cocoa
+- [ ] Pouring looks better, for everything that is poured: milk, cream, honey, cocoa, syrup, broth and the like (Christian, 2027-01-01). Each flows as it really does: milk thin and quick, cream a little thicker, honey a slow thick rope that folds and coils where it lands and draws out to a thread as it stops
 - [ ] Taking the cookie tray jerks the arms into place
 - [ ] The tray goes through the mitten
 - [ ] There is already a tray on the counter: you take that very one, put it on the worktop, and the minigame starts there
