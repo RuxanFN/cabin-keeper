@@ -9,6 +9,7 @@ signal done     ## and the hand is away
 const BACK := 0.19     ## s: drawn back, ...
 const THROW := 0.14    ## ... swung, ...
 const FLY := 0.32      ## ... through the air, ...
+const LIT := 0.08      ## s of it in the hand's own light still: changed over as it turns edge-on, where the room's light on its broad side was a pale flash
 const HOP := 0.13      ## ... one short hop, ...
 const HAND := 0.36     ## and the hand out of sight after it lets go
 const SIZE := Vector3(0.72, 0.78, 0.66)       ## of a split third of a log (thick, long, wide): one size on the floor, in the hand, in the air and on the fire
@@ -140,14 +141,17 @@ func _process(dt: float) -> void:
 	if _t < go:
 		_model.global_transform = in_hand(_arm.global_transform)
 	if _t >= go and not _log.is_inside_tree() and not _down:   # let go: the same thing in the same place, in the room from here on
-		_model.visible = false
 		var cam := get_tree().root.get_camera_3d()
 		_start = cam.get_global_transform_interpolated() * _model.global_transform
 		_log.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		get_tree().get_first_node_in_group("player").get_parent().add_child(_log)
+		_log.visible = false
 		Sfx.play("toy_toss", null, 0.7, 0.75)
 	if _t >= go and not _down:
 		_fly(_t - go)
+		_log.visible = not _down and _t >= go + LIT
+		_model.visible = not _down and not _log.visible
+		_model.global_transform = get_tree().root.get_camera_3d().get_global_transform_interpolated().affine_inverse() * _log.global_transform
 	if _down and _t > go + HAND:
 		done.emit()
 		queue_free()

@@ -1,6 +1,6 @@
 extends Node
 ## Dev helper: `godot --path godot -- --inn --chop-shots <dir>` sets a log on the block and splits it as the player does, a miss first and then
-## the gold spot, in pictures all through the move; then the woodpile, and the holder by the hearth empty, filled by hand (fill_*), taken from
+## the gold spot, in pictures all through the move; then the woodpile, two logs thrown on the fire (fire0_*, fire1_*), and the holder by the hearth empty, filled by hand (fill_*), taken from
 ## (take_*) and full, with and without the stove. Then it quits. mountain_inn.gd adds it.
 
 var dir := ""
@@ -76,7 +76,7 @@ func _ready() -> void:
 	n.wood = 0
 	n.pile = 20
 	n.log = true
-	NightClock.hold = float(OS.get_environment("CHOP_HOUR")) if OS.has_environment("CHOP_HOUR") else 21.0
+	NightClock.hold = 21.0
 	n.fire = 70.0
 	n.cabin = 70.0
 	await get_tree().create_timer(2.0).timeout
@@ -113,6 +113,14 @@ func _ready() -> void:
 	n.pile = 7
 	await get_tree().create_timer(0.3).timeout
 	await _snap("pile7")
+	n.wood = 3   # two logs on the fire, one press each
+	n.sel = "wood"
+	n.handsFree = false
+	await _stand(Vector3(0.4, 0.05, 0.9), Vector3(0.4, 0.3, -1.6))
+	await get_tree().create_timer(0.6).timeout
+	for k in 2:
+		(inn.get_node("Fire") as Fire)._toss_log()
+		await _film("fire%d" % k, 1.0)
 	var rack: LogRack = inn.find_children("*", "LogRack", true, false)[0]
 	n.handsFree = true
 	await _stand(LogRack.AT + Vector3(-0.2, 0.05, 1.5), LogRack.AT + Vector3(0, 0.45, 0))
