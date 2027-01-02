@@ -16,7 +16,7 @@ const ITEMS := {
 	"q_shadow": ["Shadows", LMH, [0, 1, 2]], "q_gi": ["Bounce light", OLMH, [0, 1, 3]], "q_ssao": ["Shading", OLMH, [0, 1, 3]],
 	"q_ssil": ["Soft light", OLMH, [0, 0, 0]], "q_ssr": ["Reflections", OLMH, [0, 0, 3]], "q_fog": ["Haze", OLMH, [0, 1, 3]],
 	"q_up": ["AMD FSR", ["Off", "On"], [0, 0, 0]],   # no preset turns it on
-	"q_aa": ["Smoothing", ["Off", "Med", "High"], [1, 1, 2]], "q_tex": ["Textures", LMH, [0, 1, 2]], "q_lod": ["Detail", LMH, [0, 1, 2]],
+	"q_aa": ["Smoothing", ["Off", "Med", "High"], [1, 1, 2]], "q_tex": ["Textures", LMH, [0, 1, 1]], "q_lod": ["Detail", LMH, [0, 1, 2]],   # High textures only by hand: they fill a 16 GB card while a second world loads
 	"q_crowd": ["Crowds", LMH, [0, 1, 2]],
 }
 const UP_SCALE := 0.67   ## with Upscaling on, at most this unless Render scale is set by hand: FSR 2 builds the full picture from the last few frames

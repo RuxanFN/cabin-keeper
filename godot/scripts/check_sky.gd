@@ -114,11 +114,15 @@ func run(host: Node) -> String:
 		made.append([qs.directional_shadow_max_distance, ql.shadow_caster_mask, Quality.crowd(), Quality.scale()])
 	var sides := []   # the Textures setting: a 4096 clay map whole on High, half on Med, a quarter on Low
 	for q in [2, 1, 0]:
-		GameState.settings.gfx = q
+		GameState.settings.q_tex = q
 		SmallTextures.use(2 - Quality.pick("q_tex"))
 		sides.append((ResourceLoader.load("res://assets/models/clay_grocery_GroceryClay.webp", "", ResourceLoader.CACHE_MODE_IGNORE) as Texture2D).get_width())
 	qs.free()
 	ql.free()
+	GameState.settings.q_tex = -1
+	GameState.settings.gfx = 2
+	if Quality.pick("q_tex") != 1:
+		return "the High preset should keep Med textures: High ones fill a 16 GB card while a second world loads"
 	GameState.settings.gfx = keep_q
 	SmallTextures.use(2 - Quality.pick("q_tex"))
 	if sides != [4096, 2048, 1024]:

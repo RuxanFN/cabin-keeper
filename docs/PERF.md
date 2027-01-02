@@ -370,7 +370,8 @@ Dedicated memory the game holds in Windows (`GPU Process Memory`), peak of one `
 | Low | 5.3 GB | 4.3 GB |
 
 It was up to 7.9 GB on 2026-12-23. The clay maps are 5.5 of the 7.2 GB of compressed textures in the project. Side by side Med looks like High; on Low the small
-lettering (price cards) goes soft. Not tried: a card with 8 GB or less, and other shops. How it works: `godot/README.md`, "The Textures setting".
+lettering (price cards) goes soft. On 2027-01-01 (RX 6800 XT, 1920x1080, whole card, 1.5 GB of it the desktop) the inn with the world in held 12.8 GB on High and 10.4 on Med, and
+Main menu, Continue peaked at 15.0 on High, so the High preset now picks Med. AMD FSR there: 6 to 4.5 ms on the graphics card, the same frame rate (the processor is the limit). Not tried: a card with 8 GB or less, and other shops. How it works: `godot/README.md`, "The Textures setting".
 
 ## No stutter on the way into town, 2026-12-30 (RTX 4080 SUPER, Ryzen 7 7800X3D, 2560x1440, High, vsync off, no cap)
 The drive from a third of the way to the town's sign (road 0.35 to 0.97), two runs each after every fix:
