@@ -107,7 +107,7 @@ def ground(name, X, Z, Y, wrap, tris):
     for _ in range(3): P = np.pad(S, 1, mode='edge'); S = (P[1:-1, 1:-1] * 2 + P[:-2, 1:-1] + P[2:, 1:-1] + P[1:-1, :-2] + P[1:-1, 2:]) / 6
     sl = np.hypot(np.gradient(S, axis=0) / e, np.gradient(S, axis=1) / g); f = np.clip(.5 + (1.32 - sl) * .8 + (noise(X / 26, Z / 26, 9) - .5) * .35 + (S - Y) * .12, 0, 1)
     co = np.stack([X, -Z, Y], -1).reshape(-1, 3); col = np.stack([f, np.clip(1 - np.clip(S - Y, 0, None) * .25, .4, 1), .4 + .2 * noise(X / 9, Z / 9, 4), np.ones_like(f)], -1).reshape(-1, 4)
-    me = thin(mesh(name, co, grid(n, m, wrap), None, col), tris); me.materials.clear(); me.materials.append(mat('PeakGround')); o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o); return o
+    me = thin(mesh(name, co, grid(n, m, wrap)[:, ::-1], None, col), tris); me.materials.clear(); me.materials.append(mat('PeakGround')); o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o); return o
 
 def polar(ctr, a0, a1, r0, r1, cell, wrap=False):
     n = int(math.radians(a1 - a0) * (r0 + r1) / 2 / cell); a = np.radians(np.linspace(a0, a1, n, endpoint=not wrap))[:, None]; r = np.linspace(r0, r1, int((r1 - r0) / cell))[None, :]; return ctr[0] + np.sin(a) * r, ctr[1] + np.cos(a) * r, r, a

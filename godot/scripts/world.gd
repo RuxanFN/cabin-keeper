@@ -986,6 +986,11 @@ func _snow_wrong() -> String:
 	var st := SnowTrails.inst
 	if st == null:
 		return "no SnowTrails in the world"
+	var down := SnowLook.upside_down(get_tree().root)
+	if down != "":
+		return down
+	if road.village and road.village.find_child("Shade", true, false) == null:
+		return "the fishing village throws no shadows (Fair.cast)"
 	st.flush()
 	var space := car.get_world_3d().direct_space_state
 	var rp: Array = road.path

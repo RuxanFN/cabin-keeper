@@ -3,7 +3,7 @@ shader_type spatial;
 // night fog (sky.gd's fog quad, ck_fog) hides everything past about 60 m, so these draw after that quad (in the transparent
 // pass, alpha 1) and haze themselves toward the same colour at haze_k of its density, capped so the peaks always read.
 // band > 0 makes a soft fog band instead: the fog colour, fading in and out between band_lo and band_hi (world height).
-render_mode cull_disabled, depth_draw_always, shadows_disabled;
+render_mode cull_disabled, depth_draw_always;
 
 global uniform vec4 ck_fog;
 global uniform vec2 ck_fog_drive;
@@ -36,6 +36,7 @@ uniform sampler2D tex : source_color, hint_default_white, filter_linear_mipmap_a
 uniform sampler2D ntex : hint_normal, filter_linear_mipmap_anisotropic;
 uniform float rocky = 0.0;   // 1: a cliff: the close surface again, six times bigger, seen from farther
 uniform bool ringed = false;   // its snow is in the ground map, so the ring draws it near you
+uniform bool shaded = false;   // the sun's shadows fall on it: the rocks, bridges, stalls and the shore down in the valley, which glowed white in the shade. The mountains and cliffs are too far off for them
 uniform float lift = 1.0;   // under 1: opens up a clay model's darks (rock in its own shade read as black)
 uniform float fade = 0.0;   // 1: gone where UV.x is 0 (the shore's snow at its rim); 2: a trodden path, soft at both edges
 uniform float vcol = 0.0;   // 1: coloured by its vertices (the maples)
@@ -282,7 +283,7 @@ void fragment() {
 // peak reads as a lit flank and a shaded one even when the light is high or behind the range.
 void light() {
 	float nl = dot(NORMAL, LIGHT);
-	float shade = ATTENUATION;
+	float shade = LIGHT_IS_DIRECTIONAL && !shaded ? 1.0 : ATTENUATION;
 	vec3 sun = LIGHT_COLOR;
 	float sw = clamp((ALBEDO.b - 0.45) / 0.35, 0.0, 1.0);   // massif: 0 rock, 1 snow
 	float lo = massif > 0.0 ? mix(0.3, 0.38, sw) : facet;   // shaded faces stay dark blue: snow a little paler than rock
