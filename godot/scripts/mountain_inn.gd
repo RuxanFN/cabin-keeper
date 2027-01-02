@@ -74,6 +74,7 @@ func _ready() -> void:
 		$Inn/Fire.set_fire(70.0)
 	$Inn.add_child(StoryNights.new($Inn))   # baking night and the power cut
 	$Inn.add_child(StormLost.new($Inn))   # a blizzard's lost traveler
+	$Inn.add_child(LanternDown.new())   # Ada's lantern, set down
 	$Inn.add_child(LostCat.new($Inn))   # night 7, and the old shed in the woods
 	$Inn.add_child(Wake.new($Inn))   # the first night's cold, dusty inn
 	add_child(Tutorial.new($Inn))   # the tutorial card, marker, lessons and wish walk-throughs (port PR 20)
@@ -599,6 +600,10 @@ func _ready() -> void:
 		var kf: Node = load("res://tools/keeper_films.gd").new()
 		kf.dir = args[args.find("--keeper-film-shots") + 1]
 		add_child(kf)
+	if "--home-film-shots" in args:   # the windows wiped, the sign, the door, the lantern and the mail, filmed (tools/home_films.gd)
+		var hf: Node = load("res://tools/home_films.gd").new()
+		hf.dir = args[args.find("--home-film-shots") + 1]
+		add_child(hf)
 	if "--qa-food" in args:   # the town's food in the hands, and its menus (tools/qa_food.gd)
 		var qd: Node = load("res://tools/qa_food.gd").new()
 		qd.dir = args[args.find("--qa-food") + 1]

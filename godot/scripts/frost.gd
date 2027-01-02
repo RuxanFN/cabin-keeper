@@ -4,13 +4,12 @@ extends Node3D
 ## `frostTarget`, `updateFrost`, `wipeTarget`, `startWipe`, `wipeMove`, `wipeUnder`, `updateWipe`, `endWipe`). Child of the inn.
 ## Each pane keeps a 40x40 coverage map, shown by shaders/frost.gdshader. Frost creeps in from the frame (only a rim on
 ## mild nights, real frost on cold ones), melts a bit quicker, and where you wipe it stays away for 150-190 s. Look at a
-## frosty window and hold E or the left button: your view leans in and the mouse moves your hand with the cloth, not your
-## eyes. It eases back when you let go, step away or the glass is clear.
+## frosty window and hold E or the left button: your view goes to the glass and stays still there, and the mouse moves only your
+## hand with the cloth. Let go, step away or wipe it clear, and the arm goes down out of the picture before the view goes back.
 ## State: `n.frostCheat` (time until which the cheat keeps them frozen), `n.frontFrosted` (guests read it), `n.wiped`
 ## (window index -> true), `g.learned.frost`. `call_group("frost", "cheat")` freezes every pane (the cheats menu).
 
 const N_CELLS := 40
-const WIPE_R := 0.09           ## the cloth's reach on the glass (metres)
 const WIPE_K := 0.0012         ## metres of glass per pixel of mouse travel
 const RANGE := 2.7             ## the look ray (1.0 ray.far) and how far you may stand
 const NAMES := ["front", "left", "right"]
@@ -22,11 +21,12 @@ var _last_time := 0.0
 var _wipe := {}                ## {wi, mirror, u, v, rub, from, done}
 var _cloth: Node3D
 var _view := CloseView.new()
-var _at := {}                  ## the hand on the glass while the view is close: {wi, mirror, inside, u, v, now, vel, on, lift}
+var _at := {}                  ## the hand on the glass while the view is close: {wi, mirror, inside, u, v, now, vel, on, lift, leave}
 var _rest := 0.0               ## s left before the view goes back once you stop
 var _arms: WorldArms
 var _arm: Node3D
 var _rng := RandomNumberGenerator.new()
+var _half := Vector2(0.09, 0.09)   ## half the cloth's own size, lying on the glass (_lean_in)
 var _squeak_at := 0       ## msec of the last squeak: one stroke at a time, never a pile-up
 var qa_hold := false           ## tests: stands in for the held left button (scripted presses don't reach is_mouse_button_pressed)
 
@@ -110,7 +110,7 @@ func _process(dt: float) -> void:
 	elif _view.on:
 		_rest -= dt
 		if _rest <= 0.0 or GameState.ui_open or CloseView.stepped():
-			_view.on = false
+			_at.leave = true
 	_acc += dt * panes.size()
 	if _acc < 0.35:
 		return
@@ -186,14 +186,35 @@ func pane_under_aim(need_frost := true) -> Dictionary:
 		best_t = t
 		best = {"wi": wi, "u": l.x / float(F.w) + 0.5, "v": l.y / float(F.h) + 0.5, "mirror": denom > 0.0,
 			"inside": d.dot(m.global_position - (get_parent() as Node3D).global_position) > 0.0}
+	if best and _behind_someone(o, o + d * best_t, _eye(panes[best.wi], best.mirror)):
+		return {}
 	return best
+
+
+## Somebody, or Biscuit, stands before the glass at `at` or where your eyes would go: they come first, and nobody is wiped through.
+func _behind_someone(from: Vector3, at: Vector3, eye: Vector3) -> bool:
+	for g: Node3D in get_tree().get_nodes_in_group("guests") + get_tree().get_nodes_in_group("cat"):
+		if not g.is_visible_in_tree():
+			continue
+		var cat := g is Cat
+		var foot := g.global_position
+		var top := foot + Vector3.UP * (0.25 if cat else 1.5)
+		if not cat and is_instance_valid(g.get("head")):
+			top = g.head.global_position
+		var r := 0.22 if cat else 0.3
+		var near := Geometry3D.get_closest_points_between_segments(from, at, foot, top)
+		if near[0].distance_to(near[1]) < r or Geometry3D.get_closest_point_to_segment(eye, foot, top).distance_to(eye) < r:
+			return true
+	return false
 
 
 func start_wipe(hit: Dictionary) -> void:
 	var F: Dictionary = panes[hit.wi]
 	_wipe = {"wi": hit.wi, "mirror": hit.mirror, "u": hit.u, "v": hit.v, "rub": 0.0, "from": F.level, "done": false}
-	_wipe_under(F, _wipe.u, _wipe.v)
-	_squeak_soft()   # 1.0 squeak()
+	if _at:
+		_at.leave = false
+		if _at.on == 1.0:
+			_squeak_soft()
 
 
 func _input(e: InputEvent) -> void:
@@ -254,11 +275,9 @@ func _move(rel: Vector2) -> void:
 	var k := WIPE_K * float(GameState.settings.get("sens", 1.0))
 	var du: float = (-rel.x if _wipe.mirror else rel.x) * k / float(F.w)
 	var dv: float = -rel.y * k / float(F.h)
-	var steps := maxi(1, ceili(Vector2(du * float(F.w), dv * float(F.h)).length() / (WIPE_R * 0.35)))   # a fast stroke still wipes a band
-	for s in range(1, steps + 1):
-		_wipe_under(F, clampf(_wipe.u + du * s / steps, 0.0, 1.0), clampf(_wipe.v + dv * s / steps, 0.0, 1.0))
-	var nu := clampf(_wipe.u + du, 0.0, 1.0)
-	var nv := clampf(_wipe.v + dv, 0.0, 1.0)
+	var edge := _half / Vector2(F.w, F.h)   # the cloth's own edge goes to the frame and no further
+	var nu := clampf(_wipe.u + du, edge.x, 1.0 - edge.x)
+	var nv := clampf(_wipe.v + dv, edge.y, 1.0 - edge.y)
 	_wipe.rub += Vector2((nu - _wipe.u) * float(F.w), (nv - _wipe.v) * float(F.h)).length()
 	_wipe.u = nu
 	_wipe.v = nv
@@ -275,35 +294,44 @@ func _squeak_soft() -> void:
 	Sfx.play("squeak", null, 0.8, randf_range(0.96, 1.06))
 
 
-## The frost under the cloth comes away: clean in the middle, feathered at its edge; it stays away a good while.
-func _wipe_under(F: Dictionary, u: float, v: float) -> void:
-	var ri := ceili(WIPE_R / float(F.w) * N_CELLS) + 1
-	var rj := ceili(WIPE_R / float(F.h) * N_CELLS) + 1
-	var ci := floori(u * N_CELLS)
-	var cj := floori(v * N_CELLS)
-	for j in range(maxi(0, cj - rj), mini(N_CELLS - 1, cj + rj) + 1):
-		for i in range(maxi(0, ci - ri), mini(N_CELLS - 1, ci + ri) + 1):
-			var d := Vector2(((i + 0.5) / N_CELLS - u) * float(F.w), ((j + 0.5) / N_CELLS - v) * float(F.h)).length() / WIPE_R
+## All the frost under the cloth comes away, its whole size, from `a` to `b` (metres from the pane's middle); it stays away a good while.
+func _wipe_band(F: Dictionary, a: Vector2, b: Vector2, turn: float) -> void:
+	var steps := maxi(1, ceili(a.distance_to(b) / (_half.y * 0.5)))   # a fast stroke still wipes a band
+	for s in range(1, steps + 1):
+		_wipe_under(F, a.lerp(b, float(s) / steps), turn)
+
+
+func _wipe_under(F: Dictionary, at: Vector2, turn: float) -> void:
+	var size := Vector2(F.w, F.h)
+	var cell := size / N_CELLS
+	var reach := Vector2.ONE * _half.length() + cell * 2.0
+	var lo := ((at - reach + size * 0.5) / cell).floor()
+	var hi := ((at + reach + size * 0.5) / cell).ceil()
+	for j in range(maxi(0, int(lo.y)), mini(N_CELLS - 1, int(hi.y)) + 1):
+		for i in range(maxi(0, int(lo.x)), mini(N_CELLS - 1, int(hi.x)) + 1):
+			var off := (((Vector2(i, j) + Vector2(0.5, 0.5)) * cell - size * 0.5 - at).rotated(-turn).abs() - _half) / cell
+			var d := maxf(off.x, off.y) - 0.5   # in cells: 0 and under, some of it is under the cloth
 			if d >= 1.0:
 				continue
 			var idx: int = j * N_CELLS + i
-			var nf: float = F.f[idx] * clampf((d - 0.6) / 0.4, 0.0, 1.0)
-			if nf < F.f[idx] - 0.001:
-				F.f[idx] = nf
+			if F.f[idx] > maxf(d, 0.0) + 0.001:   # one soft cell round it
+				F.f[idx] = maxf(d, 0.0)
 				F.dirty = true
 			F.regrow[idx] = maxf(F.regrow[idx], 150.0 + _rng.randf() * 40.0)
 
 
-const MARGIN := 0.085     ## m the cloth stays from the frame, though you wipe right into the corners
 const BAR := 0.062        ## m the bars stand out from the frost: the hand rides over them
 const PALM := 0.042       ## m from the glass to where `_aim_arm` holds the cradling mitten, over the folded cloth
-const OFF := 0.50         ## m from the glass to your eyes
+const OFF := 0.68         ## m from the glass to your eyes: the whole pane is in the picture, so they never have to move
+const FOV := 75.0        ## wider on a narrow screen (_hold_cloth), so the widest pane fits
+const REST := Vector3(0.30, -0.95, -0.45)   ## from your eyes: the hand below the picture, before and after
+const LEAN := 0.25        ## m the hand gets to the side of your shoulder: past that your shoulder goes along, out of the picture
 
 ## The view goes to the glass and a mitten with the cloth in it comes up.
 func _lean_in(hit: Dictionary) -> void:
 	var p := get_tree().get_first_node_in_group("player")
 	_drop_hand()
-	_at = {"wi": hit.wi, "mirror": hit.mirror, "inside": hit.inside, "u": hit.u, "v": hit.v, "now": null, "vel": Vector2.ZERO, "on": 0.0, "lift": 1.0}
+	_at = {"wi": hit.wi, "mirror": hit.mirror, "inside": hit.inside, "u": hit.u, "v": hit.v, "now": null, "vel": Vector2.ZERO, "on": 0.0, "lift": 1.0, "leave": false}
 	_arms = WorldArms.new(p.hands, Vector3.ZERO)
 	add_child(_arms)
 	_arm = _arms.arm("cradle", false)
@@ -312,6 +340,11 @@ func _lean_in(hit: Dictionary) -> void:
 		_arms.add_child(_cloth)
 		WorldArms.soft(_cloth)
 		_cloth.visible = false
+		var box := AABB()
+		for c: MeshInstance3D in _cloth.find_children("*", "MeshInstance3D", true, false) + ([_cloth] if _cloth is MeshInstance3D else []):
+			var b := Hands._rel(c, _cloth) * c.get_aabb()
+			box = b if not box.has_surface() else box.merge(b)
+		_half = Vector2(box.size.x, box.size.z) * 0.5
 	_view.begin(p)
 
 
@@ -323,8 +356,14 @@ func _drop_hand() -> void:
 	_cloth = null
 
 
-## Each frame the view is close: your eyes follow the hand, the hand follows the mouse. The cloth turns into the stroke and
-## squashes under it, and comes off the glass over the bars and when you let go.
+## Where your eyes are at the glass: before its middle, `mirror` from behind it, and there they stay.
+func _eye(F: Dictionary, mirror: bool) -> Vector3:
+	var m: MeshInstance3D = F.m
+	return m.global_position + m.global_basis.z.normalized() * (-OFF if mirror else OFF) + Vector3.UP * 0.07   # a little high: less of a raised arm is seen
+
+
+## Each frame the view is close: your eyes are still, the hand follows the mouse. The cloth turns into the stroke and squashes under it, and
+## comes off the glass over the bars and when you let go. The arm comes up once the view is nearly there, and is down again before it goes back.
 func _hold_cloth(dt: float) -> void:
 	if _at.is_empty():
 		return
@@ -339,40 +378,50 @@ func _hold_cloth(dt: float) -> void:
 	var way := -1.0 if _at.mirror else 1.0
 	var right := m.global_basis.x.normalized() * way
 	var out := m.global_basis.z.normalized() * way
+	var eye := _eye(F, _at.mirror)
+	var screen := get_viewport().get_visible_rect().size
+	_view.aim(eye, eye - out, maxf(FOV, rad_to_deg(2.0 * atan((size.x * 0.5 + 0.03) / OFF * screen.y / screen.x))))
 	var aim := Vector2((float(_at.u) - 0.5) * size.x * way, (float(_at.v) - 0.5) * size.y)
-	aim = aim.clamp(-size * 0.5 + Vector2.ONE * MARGIN, size * 0.5 - Vector2.ONE * MARGIN)
+	aim = aim.clamp(-size * 0.5 + _half, size * 0.5 - _half)
 	var was: Vector2 = _at.now if _at.now != null else aim
 	var now := was.lerp(aim, 1.0 - exp(-dt * 20.0))
 	_at.now = now
 	_at.vel = (_at.vel as Vector2).lerp(((now - was) / maxf(dt, 0.001)).limit_length(1.6), 1.0 - exp(-dt * 10.0))
-	_at.on = move_toward(_at.on, 1.0 if _view.on else 0.0, dt / 0.4)
-	_at.lift = lerpf(_at.lift, 0.0 if not _wipe.is_empty() else 1.0, 1.0 - exp(-dt * 11.0))
-	# the eyes: beside the curtains and above the sill, turned a little to the hand
-	var reach := Vector2(maxf(0.0, size.x * 0.5 - 0.42), 0.0)
-	var eye := Vector2(clampf(now.x * 0.7, -reach.x, reach.x), clampf(now.y * 0.6 + 0.06, 0.52 - size.y * 0.5, 0.95 - size.y * 0.5))
-	var flat := func(v: Vector2, off: float) -> Vector3: return m.global_position + right * v.x + Vector3.UP * v.y + out * off
-	_view.aim(flat.call(eye, OFF), flat.call(eye.lerp(now, 0.55), 0.0), 62.0)
+	var up_was: float = _at.on
+	_at.on = move_toward(_at.on, 1.0 if _view.on and not _at.leave and _view.k > 0.9 else 0.0, dt / 0.4)
+	if up_was < 1.0 and _at.on == 1.0 and not _wipe.is_empty():
+		_squeak_soft()
+	if _at.leave and _at.on == 0.0:
+		_view.on = false
+	_at.lift = lerpf(_at.lift, 0.0 if not _wipe.is_empty() and _at.on == 1.0 else 1.0, 1.0 - exp(-dt * 11.0))
 	if _arm == null or _cloth == null:
+		return
+	_arm.visible = _at.on > 0.0
+	_cloth.visible = _at.on > 0.0
+	if _at.on == 0.0:
 		return
 	var over := 0.0
 	for b: float in ([-size.x / 6.0, size.x / 6.0] if size.x > 1.65 else [0.0]):
 		over = maxf(over, smoothstep(0.125, 0.07, absf(now.x - b)))
 	over = maxf(over, smoothstep(0.145, 0.085, absf(now.y + 0.02)))
 	var vel: Vector2 = _at.vel
-	var away := 1.0 - smoothstep(0.0, 1.0, _at.on)
-	var at: Vector3 = flat.call(now + Vector2(0.10, -0.42) * away, over * BAR + float(_at.lift) * 0.035 + away * 0.10)
 	var turn := clampf(-vel.x * 0.32, -0.42, 0.42) + sin(now.x * 40.0 + now.y * 31.0) * 0.07
+	if not _wipe.is_empty() and _at.on == 1.0 and _at.lift < 0.6:
+		_wipe_band(F, was * Vector2(way, 1.0), now * Vector2(way, 1.0), turn * way)
+	var cam := _view.global_transform
+	var there: Vector3 = m.global_position + right * now.x + Vector3.UP * now.y + out * (over * BAR + float(_at.lift) * 0.035)
+	var at: Vector3 = (cam * REST).lerp(there, smoothstep(0.0, 1.0, _at.on))
 	var up := Vector3.UP.rotated(out, turn)
 	var press := minf(vel.length() * 0.10, 0.12) * (1.0 - float(_at.lift))
 	_cloth.global_transform = Transform3D(Basis(up.cross(out), out, -up) * Basis.from_scale(Vector3(1.0 + press * 0.5, 1.0 - press * 1.6, 1.0 - press)), at)   # it lies on its back in its file: y is its thickness
-	_cloth.visible = true
-	_arms.get_child(0).position = flat.call(eye + Vector2(-0.5, 0.5), OFF + 0.5)
+	_arms.get_child(0).global_position = cam * Vector3(-0.5, 0.5, 0.5)
 	# the palm lies flat on the cloth (tipped to the arm, the fingertips went through cloth and glass) and the wrist gives: the forearm comes from your shoulder
-	var sh := _arms._shoulder(_arm)
+	var side := (cam.affine_inverse() * at).x
+	var sh := cam * Vector3(clampf(Hands.SHOULDER.x, side - LEAN, side + LEAN), -0.34, Hands.SHOULDER.z)
 	var d := (sh - at).normalized()
 	var lie := -up + out * 0.06 + (d - out * d.dot(out)) * 0.25
 	_arms._hands._aim_arm(_arm, at + out * (PALM - press * 0.03), lie.normalized(), up.cross(out), false, Hands.ARM_SCALE, out)
-	_arms.straight(_arm)
+	_arms.straight(_arm, sh)
 
 
 ## The second sash slides up out of your way, from indoors, and the folded cloth on the front sill is the one in your hand.
@@ -400,8 +449,8 @@ func _update_wipe(dt: float) -> void:
 	if not (Usable.held() or qa_hold) or GameState.ui_open or p == null or _view.on and CloseView.stepped() \
 			or Vector2(p.global_position.x - wp.x, p.global_position.z - wp.z).length() > 2.6:
 		_end_wipe()
-		if CloseView.stepped():
-			_view.on = false
+		if _at and CloseView.stepped():
+			_at.leave = true
 		return
 	if F.dirty:
 		_draw(F)
@@ -409,7 +458,8 @@ func _update_wipe(dt: float) -> void:
 		_rest -= dt
 		if _rest <= 0.0:
 			_end_wipe()
-			_view.on = false
+			if _at:
+				_at.leave = true
 		return
 	if not _wipe.done and float(_wipe.from) > 0.1 and float(F.level) < 0.03:
 		_wipe.done = true
