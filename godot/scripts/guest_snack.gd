@@ -98,7 +98,7 @@ func _init(guest: Guest, model: Node3D, is_mug: bool) -> void:
 	_goal = _now
 	_from = g._arm_pose()
 	_next()
-	_draw(_at("lap"))
+	_hold(0.0)
 
 
 func _next() -> bool:
@@ -325,7 +325,7 @@ func _hold(dt: float) -> void:
 		var on := _e(t / 0.45) * (1.0 - _e((t - long + 0.45) / 0.45))
 		var away := 1.0 - 0.5 * absf(cos(u * PI))
 		var from := x * _grip()
-		x.origin += from.lerp(_front(_up() * -0.02 * w + _side() * lerpf(-0.04, 0.10, w), 0.05 + 0.03 * away) + _up() * lerpf(0.06, -0.10, w), on) - from
+		x.origin += from.lerp(_over(_front(_up() * -0.02 * w + _side() * lerpf(-0.04, 0.10, w), 0.05 + 0.03 * away) + _up() * lerpf(0.06, -0.10, w)), on) - from
 	var sh := (g.arms[1] as Node3D).global_position   # short arms do not get down to the lap: it is held out to them
 	var far := x * _grip() - sh
 	x.origin += far.limit_length(_reach()) - far
