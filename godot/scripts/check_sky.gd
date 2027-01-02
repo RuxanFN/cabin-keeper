@@ -95,14 +95,6 @@ func run(host: Node) -> String:
 	Quality.follow_preset()
 	Quality.env(qe)
 	own_ok = own_ok and qe.ssr_enabled and not Quality.custom()
-	var up_vp := SubViewport.new()   # Upscaling: FSR 2 at two thirds, without MSAA on top; off again, the whole picture
-	GameState.settings.q_up = 1
-	Quality.renderer(up_vp)
-	own_ok = own_ok and up_vp.scaling_3d_mode == Viewport.SCALING_3D_MODE_FSR2 and up_vp.scaling_3d_scale < 0.7 and up_vp.msaa_3d == Viewport.MSAA_DISABLED
-	Quality.follow_preset()
-	Quality.renderer(up_vp)
-	own_ok = own_ok and up_vp.scaling_3d_mode == Viewport.SCALING_3D_MODE_BILINEAR and up_vp.msaa_3d == Viewport.MSAA_4X
-	up_vp.free()
 	var made := []   # each preset's shadows and crowd: [the sun's reach, what the lamp's shadow map draws, crowd, resolution]
 	var qs := DirectionalLight3D.new()
 	var ql := OmniLight3D.new()

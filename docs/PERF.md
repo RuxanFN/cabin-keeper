@@ -371,7 +371,17 @@ Dedicated memory the game holds in Windows (`GPU Process Memory`), peak of one `
 
 It was up to 7.9 GB on 2026-12-23. The clay maps are 5.5 of the 7.2 GB of compressed textures in the project. Side by side Med looks like High; on Low the small
 lettering (price cards) goes soft. On 2027-01-01 (RX 6800 XT, 1920x1080, whole card, 1.5 GB of it the desktop) the inn with the world in held 12.8 GB on High and 10.4 on Med, and
-Main menu, Continue peaked at 15.0 on High, so the High preset now picks Med. AMD FSR there: 6 to 4.5 ms on the graphics card, the same frame rate (the processor is the limit). Not tried: a card with 8 GB or less, and other shops. How it works: `godot/README.md`, "The Textures setting".
+Main menu, Continue peaked at 15.0 on High, so the High preset now picks Med. Not tried: a card with 8 GB or less, and other shops. How it works: `godot/README.md`, "The Textures setting".
+
+## FSR 2 measured, and taken out, 2027-01-01 (RX 6800 XT, 1920x1080, High, vsync off, 9 PM in the snow)
+The camera stepping and turning in town, ms a frame (the graphics card's own ms in brackets):
+
+| | Off, before and after | FSR 2 at 67% | FSR 2 at 100% |
+|---|---|---|---|
+| Main Street | 12.9, 12.1 (9.7, 9.6) | 13.0 (6.1) | 12.7 (7.7) |
+| by the gazebo | 10.2, 9.4 (8.1, 8.0) | 11.9 (5.6) | 11.4 (7.0) |
+
+The processor is the limit, so the card's saving buys no frames. At 67%, railings and road lines turn to stair-steps in motion and falling snow smears into blocky streaks.
 
 ## No stutter on the way into town, 2026-12-30 (RTX 4080 SUPER, Ryzen 7 7800X3D, 2560x1440, High, vsync off, no cap)
 The drive from a third of the way to the town's sign (road 0.35 to 0.97), two runs each after every fix:

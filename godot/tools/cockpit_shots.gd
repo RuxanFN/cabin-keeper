@@ -59,9 +59,6 @@ func _ready() -> void:
 		GameState.n.event = OS.get_cmdline_user_args()[OS.get_cmdline_user_args().find("--event") + 1]
 	if "--hud" in OS.get_cmdline_user_args():   # HUD size, 0.5 to 2
 		GameState.settings["hud"] = float(OS.get_cmdline_user_args()[OS.get_cmdline_user_args().find("--hud") + 1])
-	if "--fsr" in OS.get_cmdline_user_args():   # the same pictures with Upscaling on
-		GameState.settings["q_up"] = 1
-		Quality.apply(get_tree())
 	if not "--road" in OS.get_cmdline_user_args():
 		await _at_inn(car)
 		return
