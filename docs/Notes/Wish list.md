@@ -68,6 +68,7 @@ Christian played `play/jan1` (the merged test build). Split over twelve chats in
 - [ ] Prompts show the left click, not E, for adding a log, taking the shovel, the axe and the like
 
 ### C3 the pond
+- [ ] Animal tracks look real (Christian, 2027-01-01: "just like one paw" and "just a straight line", it takes you out of the game): a whole set of paws, left and right, front and back, in the gait of that animal, with turns and small differences. Everywhere there are tracks: Biscuit, the lost cat trail of night 7, wild animals, visitors
 - [ ] The ice under the pick really cracks, in high quality, not a white line
 - [ ] The fishing rod can be put back
 - [ ] 3D fishing is too hard and unclear (Christian has not caught one yet): clear directions, more forgiving
