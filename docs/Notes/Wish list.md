@@ -50,11 +50,6 @@ Christian played `play/jan1` (the merged test build). Split over twelve chats in
 
 ### B3 windows, doors and light
 - [ ] `--check --only player` fails on the merged build: a right arm is about 1 cm longer than a real one, twice, around the car parking. Probably getting into or out of the car (`car_climb.gd`), not proven
-- [ ] Wiping a window: the camera stays still, only the arm moves
-- [ ] Leaving the window: the arm goes down out of view before the camera moves back (a floating arm today)
-- [ ] Wiping sometimes misses: it clears everything under the cloth, its whole size
-- [ ] Windows are wiped through people and Biscuit: who or what stands in front comes first
-- [ ] You can put the lantern down
 - [ ] It is obvious when you have mail (a line in the ledger, or the like)
 
 ### C2 firewood and trees

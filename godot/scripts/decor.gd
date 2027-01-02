@@ -493,28 +493,35 @@ func pick_up(key: String) -> void:
 
 ## 1.0 lanternSpot, for plants: a level spot under the look ray, or on the floor beneath where it meets something.
 func spot() -> Variant:
-	var player: Node3D = get_tree().get_first_node_in_group("player")
+	var at = level_spot(get_tree().get_first_node_in_group("player"), 3.2)
+	if at == null:
+		return null
+	var l := model.to_local(at)
+	if absf(l.x) > 3.85 or l.z < -2.85 or l.z > 2.95:
+		return null   # inside the cabin only
+	return at
+
+
+## The same anywhere, `far` m from your eyes at most (lantern.gd's too).
+static func level_spot(player: Node3D, far: float) -> Variant:
 	var cam: Camera3D = player.cam
 	var from := cam.global_position
 	var fwd := -cam.global_basis.z
-	var space := get_world_3d().direct_space_state
-	var q := PhysicsRayQueryParameters3D.create(from, from + fwd * 3.2)
+	var space := player.get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(from, from + fwd * far)
 	q.exclude = [player.get_rid()]
 	var hit := space.intersect_ray(q)
 	var at: Vector3
 	if not hit.is_empty() and hit.normal.y > 0.85:
 		at = hit.position
 	else:
-		var start: Vector3 = (hit.position + hit.normal * 0.15) if not hit.is_empty() else (from + fwd * 2.2)
+		var start: Vector3 = (hit.position + hit.normal * 0.15) if not hit.is_empty() else (from + fwd * minf(far, 2.2))
 		var d := PhysicsRayQueryParameters3D.create(start + Vector3.UP * 0.3, start + Vector3.DOWN * 2.5)
 		d.exclude = [player.get_rid()]
 		var down := space.intersect_ray(d)
 		if down.is_empty() or down.normal.y < 0.85:
 			return null
 		at = down.position
-	var l := model.to_local(at)
-	if absf(l.x) > 3.85 or l.z < -2.85 or l.z > 2.95:
-		return null   # inside the cabin only
 	return at
 
 

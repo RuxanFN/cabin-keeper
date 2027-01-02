@@ -288,6 +288,7 @@ later. Guest cars are solid (`AnimatableBody3D`), so your wagon bumps into them.
 - E and left click are the same key (2.0, Kevin 2026-12-26). A label is `"E: verb"` (used once: E as it goes down, a click as it comes up) or `"Hold E: verb"` (a job you hold the button for: both begin as they go down). Write E in the label: the HUD shows one of the two (Christian, 2027-01-01, `Usable.cap`): the left mouse button for work with a tool or your hands (every "Hold E:", and a verb in `Usable.WORK`), E for what you interact with (sit, pet, talk, open, take, light). A new kind of work needs its verb in `WORK`. In a pad's line or a note write "E or click": `Keys.say` shows only the click, or RT on a controller. A job that goes on while the button is down asks `Usable.held()`; a tool in hand (shovel, snow brush) asks `Usable.tool_held()`, which skips an E that was pressed to use something. Never read `KEY_E` or the mouse button on their own. In the driver's seat a click is a sip, so `show_prompt(text, false)` draws only E. Check: `check_player.gd` `_keys`; with real presses, in a window: `-- --inn --qa-keys` (`tools/qa_keys.gd`).
 - Look-ray pick: `Usable.pick_point()` is its node plus `pick_height`; the Usable whose point the crosshair passes within `pick_radius` wins, otherwise the nearest in range (as before).
 - `hands.gd` (`Hands`, child of the player): a transparent SubViewport over the world with its own camera and lights, so a held axe never enters a wall (1.0 `vmScene`).
+  G sets Ada's lantern down, burning, on level ground before you, and E takes it up again (`lantern.gd`, `LanternDown`; `n.lanternAt`; it is back by the door once its search is over).
   Hotbar from `g.hasAxe/hasShovel/hasRod` and `n.lantern`; `n.sel` is the held one, `n.handsFree` the empty slot. Wheel or Q cycles, X puts away, 1-9 pick. Mitten arms
   from `items.gltf` (`Item_arm_{f,m}_grip`): `SEATS_FP` holds are worked out from the model (`_seat_spec`, `_seat_contact`), the axe uses `_grip_frame`/`_follow_grip`, the
   shovel's two hands come from its ferrule, yoke and grip bar. Not yet: the swing, scoop and cast animations (chopping, shovelling and fishing PRs), the other `HANDS` holds
@@ -673,9 +674,13 @@ scoops, bake, golden cookies to a guest, the chest quilt on a real guest. Screen
 ### Wiping a window by hand (Christian, 2027-01-01)
 `scripts/frost.gd` keeps its 40x40 cells and their numbers; what is new is how it looks. `_begin` puts the cloth on (E, the mouse button or the pad) and `_lean_in` takes your
 view to the glass: `scripts/close_view.gd` (`CloseView`, the cocoa uses it too), a camera that eases to where its owner says and back, holds the keeper still and lowers what
-you carry. `_hold_cloth` draws the rest each frame: a clay rag (`Item_wipecloth`, `build_clay_props.py -- chores`) turns into the stroke, squashes under it and hops over the
-bars, with a mitten laid on it (`WorldArms`, pose "cradle"). Indoors the second sash slides up out of the way. Let go and the view stays half a second, so the next press goes on
-where you were; a clean pane stays for 1.2 s; any step, a menu or someone else's camera ends it at once. Check: `check_player.gd` `_lean` (`-- --check --only player`).
+you carry. There it stands still, the whole pane in the picture (`_eye`, `OFF`, `FOV`; Christian, 2027-01-01: only the arm moves). `_hold_cloth` draws the rest each frame: a clay rag
+(`Item_wipecloth`, `build_clay_props.py -- chores`) turns into the stroke, squashes under it and hops over the bars, with a mitten laid on it (`WorldArms`, pose "cradle"); for a far
+corner your shoulder goes along, out of sight (`LEAN`), so the arm is never longer than a real one. All the frost under the cloth's own rectangle comes away (`_wipe_band`), where the
+cloth is, not where the mouse has got to. Indoors the second sash slides up out of the way. Let go and the view stays half a second, so the next press goes on where you were; a clean
+pane stays for 1.2 s; any step or a menu ends it at once. However it ends (`_at.leave`), the arm goes down out of the picture first and then the view goes back. Whoever stands before
+the glass, a guest or Biscuit, comes first: no window is offered through them (`_behind_someone`). Check: `check_player.gd` `_lean` (`-- --check --only player`).
+Films: `-- --inn --home-film-shots <dir> --of wipe` (`tools/home_films.gd`; also `lapse`, `ajar`, `lamp`, `mail`).
 Strips of every window: `-- --inn --window-shots <dir> wipe`.
 ## Night flow and the morning (port PR 9)
 `scripts/night_flow.gd` (`NightFlow`, a child of the scene that has the `Inn`, `Player` and `Guests`; `mountain_inn.gd` adds it in one line) is 1.0's "Night flow".
