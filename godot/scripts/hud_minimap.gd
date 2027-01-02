@@ -16,6 +16,8 @@ const FAR := 125.0       ## and at FAST
 const FAST := 20.0       ## m/s
 const OFF := 45.0         ## m: a goal further from the road than this has its flag out there
 const AHEAD := 0.20      ## the car stands this much of the picture's width below its middle
+const FINE := 2          ## the picture is drawn this many times as large and brought down: clean edges on thin roads and roofs
+const FADE := 0.35       ## s it takes to come up
 
 var way := PackedVector2Array()   ## the way in the world, from the car on
 var words: PixelHud.Words
@@ -25,6 +27,8 @@ var _cam: Camera3D
 var _task := -1
 var _back := Transform3D.IDENTITY
 var _wait := 0.0
+var _tend := 0.0
+var _full := false                 ## the whole valley is in, every tree too: nothing shows before that
 var _sig := Vector2i.ZERO
 var _wide := NEAR
 var _turn := INF
@@ -76,8 +80,33 @@ func _exit_tree() -> void:
 ## Every frame, from hud.gd.
 func show_when(on: bool, dt: float) -> void:
 	var car := get_tree().get_first_node_in_group("player_car") as Node3D
-	var map := DriveMap.of(get_tree()) if on and car else null
-	if map and world == null and _task < 0:   # the first drive: made on a worker thread, and there a moment later
+	var map := DriveMap.of(get_tree()) if car else null
+	if map:
+		_ready_up(map, car, dt)
+	on = on and map != null
+	visible = on and _full
+	if not on:
+		_wait = 0.0
+		_turn = INF
+		modulate.a = 0.0
+		return
+	var at := Vector2(car.global_position.x, car.global_position.z)
+	_wait -= dt
+	if _wait <= 0.0:
+		_wait = LOOK
+		_find(map, at)
+	elif way.size() > 1:
+		way[0] = at
+	if visible:
+		modulate.a = move_toward(modulate.a, 1.0, dt / FADE)
+		_lay_out()
+		_look(car, dt)
+
+
+## Long before the first drive, as soon as the road is there: the valley on a worker thread, then its trees, then one picture nobody sees, so the
+## first drive finds everything in place (Kevin, 2027-01-01: things popped in as you got into the car). After that it keeps up with the trees.
+func _ready_up(map: DriveMap, car: Node3D, dt: float) -> void:
+	if world == null and _task < 0:
 		var road: Node3D = get_tree().current_scene.get_node("World").road
 		_back = road.global_transform.affine_inverse()
 		var town: Transform3D = road.town_at
@@ -86,30 +115,23 @@ func show_when(on: bool, dt: float) -> void:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
 		_vp.add_child(world)
-	visible = map != null and world != null and world.is_inside_tree()
-	if map == null:
-		_wait = 0.0
-		_turn = INF
+	if world == null or not world.is_inside_tree():
 		return
-	var at := Vector2(car.global_position.x, car.global_position.z)
-	_wait -= dt
-	if _wait <= 0.0:
-		_wait = LOOK
-		_find(map, at)
-		if visible:
-			world.grow(get_tree(), _back)
-	elif way.size() > 1:
-		way[0] = at
-	if visible:
+	_tend -= dt
+	if _full and _tend > 0.0:
+		return
+	_tend = LOOK
+	if world.grow(get_tree(), _back) and not _full:
+		_full = true
 		_lay_out()
-		_look(car, dt)
+		_look(car, 0.0)
 
 
 func _lay_out() -> void:
 	var p := PixelUi.px()
 	if _sig != PixelHud.sizes():
 		_sig = PixelHud.sizes()
-		_vp.size = Vector2i.ONE * FACE * PixelHud.pixel()   # a screen pixel a pixel
+		_vp.size = Vector2i.ONE * FACE * PixelHud.pixel() * FINE
 		$Face.position = Vector2(6, 9) * p
 		$Face.size = Vector2(FACE, FACE) * p
 		size = Vector2(RIM, RIM + 4 + 11) * p   # the line under it always has its place, so the map never jumps
@@ -125,7 +147,8 @@ func _look(car: Node3D, dt: float) -> void:
 	var yaw := atan2(-ahead.x, -ahead.z)
 	_turn = yaw if _turn == INF else lerp_angle(_turn, yaw, 1.0 - exp(-dt * 6.0))   # a little behind the car, so a wobble of the wheel does not shake it
 	var back := Basis(Vector3.UP, _turn).z
-	world.drive(at, yaw)
+	world.drive(at, yaw, car.get("lights_on") == true)
+	_cam.environment.background_color = world.shine(NightClock.sky_hour())
 	var v: float = absf(car.forward_speed()) if car.has_method("forward_speed") else 0.0
 	_wide = lerpf(_wide, lerpf(NEAR, FAR, clampf(v / FAST, 0.0, 1.0)), 1.0 - exp(-dt * 1.2))
 	var basis := Basis(Vector3.UP, _turn) * Basis(Vector3.RIGHT, -TILT)

@@ -12,7 +12,7 @@ const LIST := [
 	{"name": "Talk of the Valley", "need": 16, "coins": 100, "yard": "Yard swing", "sub": "Take a seat", "guest": "cass"},
 	{"name": "Mountain Gem", "need": 24, "coins": 150, "yard": "Grand gate", "sub": "With garlands", "guest": "elspeth"},
 	{"name": "Famous for Miles", "need": 34, "coins": 220, "yard": "Fire circle", "sub": "And a doghouse", "guest": "grigor"},
-	{"name": "Legend of the Pass", "need": 45, "coins": 300, "yard": "Golden star", "sub": "And aurora nights", "guest": "sven"},
+	{"name": "Legend of the Pass", "need": 45, "coins": 300, "yard": "Northern lights", "sub": "Every night", "guest": "sven"},
 ]
 
 static var hold := _asked()   ## the yard shown as of this rank whatever the save says; -1: the save's

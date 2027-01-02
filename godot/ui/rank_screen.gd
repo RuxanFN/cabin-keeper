@@ -20,7 +20,7 @@ const PIECES := {1: [[Vector2(150, 100)], [Vector2(112, 140)], [Vector2(180, 168
 	3: [[Vector2(100, 88)], [Vector2(178, 94)], [Vector2(166, 138)]], 4: [[Vector2(127, 133)], [Vector2(202, 140)], [Vector2(36, 115)]],
 	5: [[Vector2(14, 148)], [Vector2(112, 164)], [Vector2(70, 130)]], 6: [[Vector2(182, 118)], [Vector2(285, 122)], [Vector2(316, 100)]],
 	7: [[Vector2(236, 155)], [Vector2(262, 52), Vector2(120, 84)], [Vector2(162, 54)]]}
-const SHOW := {3: Vector2(166, 134), 4: Vector2(35, 118), 5: Vector2(70, 116), 6: Vector2(312, 106), 7: Vector2(162, 56)}
+const SHOW := {3: Vector2(166, 134), 4: Vector2(35, 118), 5: Vector2(70, 116), 6: Vector2(312, 106), 7: Vector2(262, 22)}
 const CONFETTI := ["#FFD36B", "#FF8F7A", "#9FE6C0", "#9FD0FF", "#FFF1DC", "#F2A766"]
 
 var t := 0.0

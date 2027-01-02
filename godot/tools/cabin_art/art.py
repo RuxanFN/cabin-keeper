@@ -1,4 +1,4 @@
-"""Finishes the pixel art by hand: sky, moon, smoke, glow, window light, bulbs, star, fireworks. frame(rank, t, have) -> Image 384x176"""
+"""Finishes the pixel art by hand: sky, moon, smoke, glow, window light, bulbs, fireworks. frame(rank, t, have) -> Image 384x176"""
 from pixel import *
 import math,random,functools
 P=json.load(open(S+'renders/P.json')); sc=lambda q:(q[0]/4,q[1]/4)
@@ -197,11 +197,6 @@ def frame(r,t=0,strings=True):
             for p,q in zip(s_,s_[1:]):
                 n=max(1,int(math.hypot(q[0]-p[0],q[1]-p[1])/6)); pts+=[((p[0]+(q[0]-p[0])*i/n)*4,(p[1]+(q[1]-p[1])*i/n)*4) for i in range(n)]
             bulbs(a,pts,t,False)
-        x,y=STAR; a=glow(a,x,y,24,c3('ffdf80'),.6)
-        st=['......g......','......g......','.....gGg.....','.....gGg.....','ggggGGHGGgggg','.ggGGHHHGGgg.','...gGHHHGg...','...gGHHHGg...','..gGGHGHGGg..','..gGGg.gGGg..','.ggg.....ggg.','.g.........g.']
-        for j,l in enumerate(st):
-            for i,ch in enumerate(l):
-                if ch!='.': put(a,x-6+i,y-6+j,c3({'g':'d98a2b','G':'ffd05a','H':'fff8d6'}[ch]))
     rn=random.Random(11)
     for i in range(36):   # columns of flakes: each takes the place of the one under it when the loop comes round
         n,sp=((2,1),(3,2),(4,3))[i%3]; x0=rn.randrange(PW); y0=rn.randrange(PH); ph=rn.random()*math.tau
@@ -211,7 +206,7 @@ def frame(r,t=0,strings=True):
             put(a,x,y,c3('ffffff') if sp>1 else c3('b4c4f2'))
             if sp==3: put(a,x+1,y,c3('dfe8ff'))
     return Image.fromarray(np.clip(a,0,255).astype('uint8'))
-setup((110,55,165,78)); BANK=(229,133,268,117); STAR=(162,54)
+setup((110,55,165,78)); BANK=(229,133,268,117)
 EAVES=[[(75,80),(122,87),(162,67),(206,96),(260,49),(284,73)],[(141,41),(258,41)]]
 
 

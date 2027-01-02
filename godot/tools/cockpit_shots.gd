@@ -272,12 +272,17 @@ func _at_inn(car: VehicleBody3D) -> void:
 		var town: Transform3D = road.global_transform * road.town_at
 		for s in [[road.to_global(road.path[road.path.size() / 3]), road.to_global(road.path[road.path.size() / 3 + 4]), "road"], [town * Vector3(-45, 0, 1.5), town * Vector3(-30, 0, 1.5), "town"],
 				[town * Vector3(66, 0, 3), town * Vector3(64, 0, -5), "lake"], [Vector3(158, 12, 372), Vector3(200, 12, 378), "fair"], [Vector3(-60, 12, 124), Vector3(-120, 12, 146), "ski"],
-				[Vector3(112, 12, 205), Vector3(110, 12, 165), "village"], [Vector3(-165, 12, 505), Vector3(-215, 12, 505), "mine"], [town * Vector3(178, 0, -35), town * Vector3(182, 0, -70), "station"], [town * Vector3(138, 0, -30), town * Vector3(139, 0, -5), "east"]]:   # set down at places along the way
+				[Vector3(112, 12, 205), Vector3(110, 12, 165), "village"], [Vector3(-165, 12, 505), Vector3(-215, 12, 505), "mine"], [town * Vector3(178, 0, -35), town * Vector3(182, 0, -70), "station"], [town * Vector3(138, 0, -30), town * Vector3(139, 0, -5), "east"], [road.to_global(road.lane_path[road.lane_path.size() / 3]), road.to_global(road.lane_path[road.lane_path.size() / 3 + 4]), "lane"]]:   # set down at places along the way; `--at lane` for one of them
+			if "--at" in OS.get_cmdline_user_args() and OS.get_cmdline_user_args()[OS.get_cmdline_user_args().find("--at") + 1] != s[2]:
+				continue
 			car.freeze = true
 			car.global_transform = Transform3D(Basis.looking_at((s[1] - s[0]) * Vector3(1, 0, 1)), s[0] + Vector3(0, 0.6, 0))
 			car._set_view(s[2] == "town")
 			await get_tree().create_timer(2.0).timeout
-			await _snap("mini_%s.png" % s[2])
+			for h: float in [23.0, 13.0]:   # the map by night and by day
+				NightClock.hold = h
+				await get_tree().create_timer(0.3).timeout
+				await _snap("mini_%s_%d.png" % [s[2], h])
 			var rid: RID = (get_tree().root.find_children("*", "HudMinimap", true, false)[0] as HudMinimap)._vp.get_viewport_rid()
 			RenderingServer.viewport_set_measure_render_time(rid, true)
 			var cost := Vector2.ZERO

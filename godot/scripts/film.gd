@@ -11,6 +11,7 @@ var _cold := 0.0
 var _frost := 0.0   ## freezing in a blizzard (Fire.frozen)
 var _dof := 0.0
 static var sharp := false   ## a story scene is on (story_nights.gd sets it: naming that here brought the whole game in before the menu): the far trees stay sharp
+static var cine := false   ## the night or the day goes by on screen (night_flow.gd): nothing to read yet, so nothing softens
 static var photo := {}   ## photo mode (PhotoMode) has the lens: {blur 0..1, focus m, light x, look 0..6}
 var _attr: CameraAttributesPractical   ## the world's depth of field: the far scene softens while a panel is up
 
@@ -76,6 +77,6 @@ func _depth_of_field(dt: float, title: bool) -> void:
 		return
 	_attr.dof_blur_far_distance = 3.5
 	_attr.dof_blur_far_transition = 5.0
-	_dof = move_toward(_dof, 1.0 if GameState.ui_open and not title and not GameState.arriving and not sharp else 0.0, dt * 3.0)
+	_dof = move_toward(_dof, 1.0 if GameState.ui_open and not title and not GameState.arriving and not sharp and not cine else 0.0, dt * 3.0)
 	_attr.dof_blur_far_enabled = _dof > 0.001
 	_attr.dof_blur_amount = 0.09 * _dof
